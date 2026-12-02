@@ -72,8 +72,8 @@ mod python {
             return Err(PyValueError::new_err("ranges must have 1326 columns"));
         }
         let k = view.nrows();
-        if k == 0 || k > 9 || n == 0 {
-            return Err(PyValueError::new_err("need 1..9 opponents and n > 0"));
+        if k == 0 || k > 22 || n == 0 {
+            return Err(PyValueError::new_err("need 1..22 opponents and n > 0"));
         }
         let rows: Vec<Vec<f32>> = view.rows().into_iter().map(|r| r.to_vec()).collect();
         let sd = py.allow_threads(|| {
@@ -88,7 +88,7 @@ mod python {
     /// Equity vs n_opp uniformly random hands (ties split).
     #[pyfunction]
     fn equity_vs_random(py: Python<'_>, hero: Vec<u8>, board: Vec<u8>, n_opp: usize, n: usize, seed: u64) -> PyResult<f64> {
-        if hero.len() != 2 || board.len() > 5 || n_opp > 9 || n == 0 {
+        if hero.len() != 2 || board.len() > 5 || n_opp > 22 || n == 0 {
             return Err(PyValueError::new_err("bad arguments"));
         }
         let mut all = hero.clone();

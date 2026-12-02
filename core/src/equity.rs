@@ -190,7 +190,7 @@ pub fn equity_vs_random(hero: [u8; 2], board: &[u8], n_opp: usize, n: usize, see
     let board_masks = masks_of(board);
     let need = 5 - board.len();
     let mut total = 0.0f64;
-    let mut cards = [0u8; 2 * 9 + 5];
+    let mut cards = [0u8; 2 * 22 + 5];
     for _ in 0..n {
         let mut taken = dead;
         let count = 2 * n_opp + need;
