@@ -30,3 +30,6 @@ results/raw/
 .vscode/
 .idea/
 .DS_Store
+
+# generated binary tables
+models/*.f32

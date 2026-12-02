@@ -27,9 +27,24 @@ class ApexArena(ArenaBot):
         return self.bot.internal_errors
 
 
-def apex_variant(name, **overrides):
+_PRIORS = {}
+
+
+def load_priors(path="models/priors.json"):
+    if path not in _PRIORS:
+        import json
+        from pathlib import Path
+        full = Path(__file__).resolve().parent.parent / path
+        _PRIORS[path] = json.loads(full.read_text())
+    return _PRIORS[path]
+
+
+def apex_variant(name, priors_path=None, **overrides):
     def factory(player_id, seed=None):
-        return ApexArena(player_id, seed, config=replace(Config(), **overrides), strategy=name)
+        cfg = replace(Config(), **overrides)
+        if priors_path:
+            cfg = replace(cfg, priors=load_priors(priors_path))
+        return ApexArena(player_id, seed, config=cfg, strategy=name)
     return factory
 
 
@@ -46,6 +61,25 @@ EXTRA = {
     "apex_sized": apex_variant("apex_sized", params=Params(preflop_allin_max_bb=25, allin_spr_max=1.5)),
     "apex_sized_tourn": apex_variant("apex_sized_tourn", tournament=True,
                                      params=Params(preflop_allin_max_bb=25, allin_spr_max=1.5)),
+    "apex_sized_priors": apex_variant("apex_sized_priors", priors_path="models/priors.json",
+                                      params=Params(preflop_allin_max_bb=25, allin_spr_max=1.5)),
+    "apex_abs": apex_variant("apex_abs", pf_absolute=True,
+                             params=Params(preflop_allin_max_bb=25, allin_spr_max=1.5)),
+    "apex_abs_noeta": apex_variant("apex_abs_noeta", pf_absolute=True, use_eta=False,
+                                   params=Params(preflop_allin_max_bb=25, allin_spr_max=1.5)),
+    "apex_abs_w": apex_variant("apex_abs_w", pf_absolute=True, adaptive_width=True,
+                               params=Params(preflop_allin_max_bb=25, allin_spr_max=1.5)),
+    "apex_abs_w_noeta": apex_variant("apex_abs_w_noeta", pf_absolute=True, adaptive_width=True, use_eta=False,
+                                     params=Params(preflop_allin_max_bb=25, allin_spr_max=1.5)),
+    "apex_fix": apex_variant("apex_fix", pf_absolute=True, adaptive_width=True, use_eta=False,
+                             params=Params(preflop_allin_max_bb=25, allin_spr_max=1.5)),
+    "apex_fix_mu40": apex_variant("apex_fix_mu40", pf_absolute=True, adaptive_width=True, use_eta=False,
+                                  tournament=True, mu_me=40.0, opp_drift_weight=0.5,
+                                  params=Params(preflop_allin_max_bb=25, allin_spr_max=1.5)),
+    "apex_abs_mu40": apex_variant("apex_abs_mu40", pf_absolute=True, tournament=True, mu_me=40.0,
+                                  opp_drift_weight=0.5, params=Params(preflop_allin_max_bb=25, allin_spr_max=1.5)),
+    "apex_sized_pf": apex_variant("apex_sized_pf", pushfold=True,
+                                  params=Params(preflop_allin_max_bb=25, allin_spr_max=1.5)),
     "apex_st_mu20": apex_variant("apex_st_mu20", tournament=True, mu_me=20.0, opp_drift_weight=0.5,
                                  params=Params(preflop_allin_max_bb=25, allin_spr_max=1.5)),
     "apex_st_mu40": apex_variant("apex_st_mu40", tournament=True, mu_me=40.0, opp_drift_weight=0.5,

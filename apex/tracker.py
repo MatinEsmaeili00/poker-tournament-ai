@@ -17,7 +17,7 @@ import numpy as np
 
 import apex_core
 
-from .cards import COMBO_INDEX, PREFLOP_STRENGTH, live_mask
+from .cards import COMBO_INDEX, PREFLOP_PERCENTILE, PREFLOP_STRENGTH, live_mask
 from .opponents import OpponentModel
 from .state import BOARD_SIZE, STREETS
 
@@ -49,19 +49,19 @@ def _sigmoid(x):
     return 1.0 / (1.0 + np.exp(-np.clip(x, -30, 30)))
 
 
-def keep_top(weights, u, fraction, noise):
+def keep_top(weights, u, fraction, noise, width=SIGMOID_WIDTH):
     fraction = min(max(fraction, 0.01), 1.0)
     if fraction >= 0.999:
         return
     cut = 1.0 - fraction
-    weights *= (noise * fraction + (1.0 - noise) * _sigmoid((u - cut) / SIGMOID_WIDTH)).astype(np.float32)
+    weights *= (noise * fraction + (1.0 - noise) * _sigmoid((u - cut) / width)).astype(np.float32)
 
 
-def cap_top(weights, u, fraction, strength):
+def cap_top(weights, u, fraction, strength, width=SIGMOID_WIDTH):
     if fraction <= 0.0 or strength <= 0.0:
         return
     cut = 1.0 - min(fraction, 1.0)
-    weights *= (1.0 - strength * _sigmoid((u - cut) / SIGMOID_WIDTH)).astype(np.float32)
+    weights *= (1.0 - strength * _sigmoid((u - cut) / width)).astype(np.float32)
 
 
 class SeatMemo:
@@ -128,8 +128,17 @@ class HandState:
 
 
 class Tracker:
-    def __init__(self, me, models, adaptive=True, narrow=True, learn_showdowns=True, priors=None):
+    def __init__(self, me, models, adaptive=True, narrow=True, learn_showdowns=True, priors=None,
+                 pf_absolute=False, sigmoid_width=SIGMOID_WIDTH, adaptive_width=False):
         self.me = me
+        self.sigmoid_width = sigmoid_width
+        # adaptive_width: the soft cut is at most a third of the kept fraction, so a 5% range
+        # is not blurred to 15% (E7).
+        self.adaptive_width = adaptive_width
+        # Preflop frequencies are measured mostly from first actions (full ranges), so they
+        # describe ABSOLUTE strength: "raises with the top f of all hands". Applying them
+        # relative to an already-narrowed range double-narrows (E7: the nit leak).
+        self.pf_absolute = pf_absolute
         self.models = models
         self.adaptive = adaptive
         self.narrow = narrow
@@ -405,12 +414,17 @@ class Tracker:
         weights = hand.ranges.get(pid)
         if weights is None:
             return
-        u = percentiles(weights, board)
+        u = PREFLOP_PERCENTILE if (self.pf_absolute and street == "PREFLOP") else percentiles(weights, board)
         aggression = model.aggression_frequency(situation)
+
+        def width(f):
+            return min(self.sigmoid_width, max(0.008, f / 3)) if self.adaptive_width else self.sigmoid_width
+
         if action == "raise":
-            keep_top(weights, u, aggression, RAISE_NOISE)
+            keep_top(weights, u, aggression, RAISE_NOISE, width(aggression))
         elif action == "call":
-            keep_top(weights, u, model.continue_probability(response, price), CALL_NOISE)
-            cap_top(weights, u, aggression, CALL_CAP)
+            cont = model.continue_probability(response, price)
+            keep_top(weights, u, cont, CALL_NOISE, width(cont))
+            cap_top(weights, u, aggression, CALL_CAP, width(aggression))
         elif action == "check":
-            cap_top(weights, u, aggression, CHECK_CAP)
+            cap_top(weights, u, aggression, CHECK_CAP, width(aggression))

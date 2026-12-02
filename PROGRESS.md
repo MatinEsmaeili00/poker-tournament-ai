@@ -3,7 +3,7 @@
 Living log of the tournament poker AI project: the to-do list, every experiment
 (including failures), and the results. Newest log entries are at the bottom.
 
-**Currently working on:** Phase 4 — new bot (Apex) A/B tests against the existing bots.
+**Currently working on:** E7 — fixed Apex (absolute preflop semantics, adaptive range cut, no η) on the full pool; then CMA-ES training.
 
 ## Goal
 
@@ -28,7 +28,7 @@ the most chips) on the official `binaya07/ai-poker-server`, without modifying th
 
 ### Phase 2 — research
 - [x] Hugging Face: pretrained poker models and datasets (what exists, licenses, usefulness) → `docs/HF_RESEARCH.md`
-- [ ] Literature notes: CFR / MCCFR, Bayesian opponent modeling, game-tree search, RL — what fits this setting
+- [x] Literature notes: CFR / MCCFR, Bayesian opponent modeling, game-tree search, RL — what fits this setting → `docs/RESEARCH_NOTES.md`
 
 ### Phase 3 — fast core (prove each language choice with numbers)
 - [x] Hand evaluator: Python vs Rust vs C++ vs CUDA (correctness vs official engine + speed) (E2)
@@ -36,21 +36,23 @@ the most chips) on the official `binaya07/ai-poker-server`, without modifying th
 - [x] Python bindings for the chosen core (`apex_core`, PyO3 + maturin)
 
 ### Phase 4 — the new bot
-- [ ] Robust WebSocket client: never crash, never disconnect, decision deadline + safe fallback
-- [ ] Action tracker + Bayesian opponent model (from RangeEV/V2) on the fast core
-- [ ] Tournament-aware utility (match stage, chip position) instead of raw chip EV
+- [x] Robust WebSocket client: never crash, never disconnect, decision deadline + safe fallback (`apex/client.py`)
+- [x] Action tracker + Bayesian opponent model (from RangeEV/V2) on the fast core (E3)
+- [x] Fix the nit leak: absolute preflop semantics + adaptive range cut (E7)
+- [ ] Tournament-aware utility (match stage, chip position) instead of raw chip EV (E4/E4b: needs drift; tuning)
 - [ ] Simulation-based search (rollouts with opponent models) vs one-step EV — keep only if it wins
-- [ ] Short-stack push/fold equilibrium via CFR — keep only if it wins
+- [x] Short-stack push/fold equilibrium via CFR+ on a GPU equity matrix (E6: **rejected**, −2.9 pp)
 
 ### Phase 5 — learning and training
-- [ ] Recorded match data loader (format documented) + opponent prior fitting
+- [x] Recorded match data loader (format documented) + opponent prior fitting (`train/replay.py`, `train/fit_priors.py`; E5)
 - [ ] Hugging Face data experiment (keep only if it helps against held-out opponents)
-- [ ] New opponent generator (parametric families) with a held-out test set
+- [x] New opponent generator (parametric families) with a held-out test set (`arena/genbots.py`: 3 train, 4 test families)
 - [ ] Parallel self-play / tournament training of bot parameters
 - [ ] Final evaluation: unseen opponents, many seeds, confidence intervals
 
 ### Phase 6 — release
-- [ ] Live test on the real official server over WebSockets (latency, illegal actions, timeouts, reconnect)
+- [x] Live harness on the real official server over WebSockets (`live/run_live_match.py`; first run: 0 rejected, 0 timeouts)
+- [ ] Final live test with the final bot (multiple matches, restarts)
 - [ ] Docs: README (build + run), ALGORITHMS.md, results
 
 ## Experiments and results
@@ -113,12 +115,101 @@ the GPU's 0.14 ms is not a meaningful gain and adds a CUDA runtime dependency to
 **CUDA for bulk offline computation** (equity tables, solver inputs) where it is 16× faster than all
 20 CPU cores. C++ offers no advantage over Rust here. Python only orchestrates.
 
+
+### E3 — Apex v0 (RangeEV port on the Rust core) vs the existing bots
+
+Hero vs 5 opponents drawn from the 12 existing bots, hero rotates seats; 2,400 matches, seed 21,
+**same lineups/decks for every hero** (paired). Hero-only rows. `results/e3/`
+
+| hero | win rate | chips | bust | bb/100 | ms mean/p99 |
+|---|---|---|---|---|---|
+| **V2** | **43.6% ± 2.0%** | 2438 | 55% | +137.7 | 16/43 |
+| Apex v0 (2000 samples, η noise learning) | 28.4% ± 1.8% | 1663 | 71% | +104.6 | 1.2/5 |
+| RangeEV | 27.6% ± 1.8% | 1613 | 72% | +88.1 | 3/9 |
+| Apex port (400 samples, no η) | 26.3% ± 1.8% | 1539 | 73% | +84.2 | 0.6/3 |
+
+The port reproduces RangeEV (paired diff −0.8 ± 2.0 pp). V2 is +15.2 ± 2.5 pp better than Apex v0.
+`bench/analyze_hero.py`: most Apex busts come from preflop re-raise all-ins at ~49% equity.
+
+### E4 / E4b — restricting all-ins; tournament utility (paired vs E3/E4, ± = 95% CI of the difference)
+
+| variant | win rate | diff | chips | bb/100 |
+|---|---|---|---|---|
+| Apex v0 | 28.4% | — | 1663 | +104.6 |
+| **apex_sized**: all-in only ≤ 25bb preflop / stack ≤ 1.5 pot postflop | **32.7%** | **+4.3 ± 1.8 vs v0** | 1910 | +130.0 |
+| apex_tourn: utility, drift μ=0 | 24.3% | −4.1 ± 2.0 vs v0 | 1376 | +63.6 |
+| apex_sized_tourn: sized + utility μ=0 | 28.5% | −4.1 ± 2.0 vs sized | 1611 | +92.0 |
+| sized + utility μ=20, opponent drift 0.5 | 31.0% | −1.7 ± 2.1 vs sized | 1705 | +88.6 |
+| sized + utility μ=40, opponent drift 0.5 | 34.4% | +1.8 ± 2.2 vs sized | 1808 | +81.1 |
+
+- Restricting all-ins helps **both** win rate and chips: the shoves were not even good chip-EV bets
+  (fold equity was overestimated).
+- Utility fit: σ = 200 chips/√hand by maximum likelihood on 292k match states (log loss 0.316 vs 0.633
+  for a constant); fitted drift: Apex +5, V2 +20–30 chips/hand.
+- With zero drift, P(finish first among 6) is **convex** in one's own stack, so the utility *seeks*
+  variance: a stack-doubling coin flip raises W from 0.167 to 0.192. That lost 4 pp. Adding our skill
+  drift makes W concave (μ=40: 0.701 keep vs 0.682 flip) and the trend reverses (−4.1 → −1.7 → +1.8 pp),
+  trading chips (+81 vs +130 bb/100) for win probability — the signature of a tournament utility.
+  μ_me and σ are now training parameters.
+
+### E5 — population priors from recorded matches (empirical Bayes)
+
+1,500 recorded matches (Apex vs 12 existing bots + 3 TRAIN generated families), replayed through the
+tracker: 7,500 opponent instances. Fitted: preflop continue at pot-odds 0.33 ≈ 0.43; **postflop continue
+0.90 (RangeEV's hand-set prior: ~0.55)**; aggression pf_open 0.26 (Beta strength 2 = very diverse
+population), post_open 0.13. Result on the pool: 32.2% vs 32.7% (−0.4 ± 2.0 pp) — **no effect**: the
+per-opponent posteriors override the prior within a few dozen hands. Kept as infrastructure (it is the
+path for the user's recorded tournament data), not as a gain.
+
+### E6 — CFR+ heads-up push/fold equilibrium (GPU equity matrix)
+
+- `native/hu_equity.cu`: 1326×1326 all-in equity matrix, 20k boards per pair = 1.76e10 trials in
+  **2.66 s on the GB10 (6.6 G trials/s)**; agrees with the Rust core within MC error (AA vs KK 0.8275 vs 0.8259).
+- `train/pushfold_cfr.py`: CFR+ (alternating updates, linear averaging), 2–25 bb; exploitability
+  ≤ 0.0004 chips/hand at every depth (converged). 10 bb: SB shoves 58.4%, BB calls 37.4% (matches
+  published HU Nash charts).
+- Arena: heads-up matches at 10 bb vs the mixed pool, 3,000 paired matches: exploitative EV 63.2% vs
+  Nash push/fold 60.3% (**−2.9 ± 1.5 pp**, +45 vs +29 bb/100). **Rejected**: against exploitable bots the
+  opponent-model EV beats the equilibrium, as theory predicts. Module kept off (`pushfold=False`).
+
+### E7 — the nit leak
+
+Opponent-presence analysis of E3/E4: with a nit at the table V2 wins 43.9%, apex_sized 23.9%.
+Diagnostic, hero vs 5 nits (300 matches, seed 71):
+
+| variant | win rate | bust | bb/100 |
+|---|---|---|---|
+| V2 | 40.3% | 49% | +45.1 |
+| apex_sized | 7.0% | 93% | −110.2 |
+| + absolute preflop semantics | 15.7% | 74% | −14.2 |
+| + no η mixing | 30.7% | 48% | +23.1 |
+| + adaptive cut width | 26.0% | 62% | +15.2 |
+| **+ all three (`apex_fix`)** | **41.0%** | 36% | +40.2 |
+
+Root causes (all inherited from RangeEV's model, plus one of mine):
+1. Preflop frequencies ("the nit continues 5% of the time facing a raise") are measured mostly from
+   first actions, i.e. over the *full* range, but RangeEV applies them to the *already narrowed* range:
+   after the nit raises (top ~6%), the model believed it folds 95% of those premiums to a 3-bet.
+   Fix: preflop thresholds on absolute strength (V2 does the equivalent with `pf_cont / width`).
+2. The soft range cut has a fixed width of 0.06 percentile: a 6%-wide range is blurred to ~15%.
+   Fix: width ≤ kept fraction / 3.
+3. My η noise mixing (prior mean ≈ 0.2 uniform hands in every range) inflates equity against tight
+   players until showdowns teach otherwise. Removed.
+
 ## Failures and lessons
 
 - **uint32 overflow in the first Apex build** (`np.where(cont, opp_scores, -1)`): every decision raised,
   and the bot silently played the safe fallback (check/fold). The arena showed 0 errors because the
   exception was caught inside the bot. Lesson: the bot now records the exception in `last_info`, and
   a test asserts that decisions do not hit the fallback path.
+- **Zero-drift tournament utility was risk-seeking** (E4): P(first of 6) is convex in one's own stack
+  unless the model knows we are better than the field. Lesson: a utility must include skill drift.
+- **Fitted priors gave no gain** (E5): with 100 hands per match per-opponent data dominates quickly.
+- **CFR push/fold equilibrium lost** to exploitative EV (E6), as expected against weak bots.
+- **My η noise mixing hurt** against tight players (E7): mixing 20% uniform hands into a nit's range
+  makes every marginal hand look good. Lesson: priors on noise must be small; learn it from showdowns.
+- **Exploitability bug** in the first CFR report (negative values): the big blind's best response
+  omitted the small blind's fold payoff. Fixed; convergence verified.
 - First Rust/C++ comparison was unfair (C++ had `-march=native`, Rust did not): Rust looked 30% slower;
   with equal flags it is 20% faster. Lesson: compare languages with equal optimization flags.
 
@@ -127,3 +218,5 @@ the GPU's 0.14 ms is not a meaningful gain and adds a CUDA runtime dependency to
 - 2026-12-02: Arena on the official engine + legacy adapters (16 tests). E1 baseline royale.
 - 2026-12-02: Rust core (`apex_core`), C++ and CUDA ports, E2 language benchmark. HF survey.
 - 2026-12-02: Apex bot v0 (RangeEV port on Rust core + showdown noise learning) running in the arena.
+- 2026-12-02: E3–E7. Live client + real-server harness. Generated opponent families, prior fitting,
+  CMA-ES trainer, GPU equity matrix + CFR+ push/fold (rejected), nit leak found and fixed.

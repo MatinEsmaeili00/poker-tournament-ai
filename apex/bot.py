@@ -19,7 +19,7 @@ import numpy as np
 
 import apex_core
 
-from .cards import live_mask
+from .cards import PREFLOP_PERCENTILE, combo_class, live_mask
 from .decision import Opp, Params, choose_by_mean, evaluate
 from .state import read_table
 from .tracker import Tracker, percentiles
@@ -40,6 +40,22 @@ class Config:
     params: Params = field(default_factory=Params)
     priors: dict | None = None
     budget_s: float = 2.0            # soft deadline for one decision
+    pf_absolute: bool = False        # preflop: frequencies act on absolute hand strength (E7)
+    adaptive_width: bool = False     # range cut softness scales with the kept fraction (E7)
+    pushfold: bool = False           # heads-up short-stack push/fold equilibrium (models/pushfold.json)
+    pushfold_max_bb: float = 12.0
+
+
+_PUSHFOLD = {}
+
+
+def _load_pushfold(path="models/pushfold.json"):
+    if path not in _PUSHFOLD:
+        import json
+        from pathlib import Path
+        full = Path(__file__).resolve().parent.parent / path
+        _PUSHFOLD[path] = json.loads(full.read_text()) if full.exists() else None
+    return _PUSHFOLD[path]
 
 
 def safe_action(table, me_id):
@@ -56,7 +72,8 @@ class ApexBot:
         self.rng = random.Random(seed)
         self.models = models if models is not None else {}
         self.tracker = Tracker(player_id, self.models, adaptive=self.cfg.adaptive, narrow=self.cfg.narrow,
-                               learn_showdowns=self.cfg.learn_showdowns, priors=self.cfg.priors)
+                               learn_showdowns=self.cfg.learn_showdowns, priors=self.cfg.priors,
+                               pf_absolute=self.cfg.pf_absolute, adaptive_width=self.cfg.adaptive_width)
         self.last_info = {}
         self.internal_errors = 0        # exceptions caught inside decide (fallback used)
         self.utility = None
@@ -152,7 +169,10 @@ class ApexBot:
                 eta = model.eta
                 w = (1 - eta) * w / w.sum() + eta * live / live.sum()
             w = w.astype(np.float32)
-            u = percentiles(w, table.board)
+            if self.cfg.pf_absolute and table.phase == "PREFLOP":
+                u = PREFLOP_PERCENTILE          # continue thresholds on absolute strength
+            else:
+                u = percentiles(w, table.board)
             opps.append(Opp(pid, seat.bet, seat.stack, seat.can_act, u, model))
             weights.append(w)
         return opps, (np.stack(weights) if weights else None)
@@ -165,10 +185,37 @@ class ApexBot:
             live = [pid for pid in rotated if pid in live]
         return bool(live) and live[-1] == self.player_id
 
+    def _pushfold(self, table, me):
+        """Heads-up push/fold equilibrium (CFR+, train/pushfold_cfr.py) when both are short."""
+        dealt = [pid for pid in table.order if table.seats[pid].dealt]
+        if table.phase != "PREFLOP" or len(dealt) != 2:
+            return None
+        opp = table.seats[dealt[0] if dealt[1] == self.player_id else dealt[1]]
+        effective = min(me.stack + me.bet, opp.stack + opp.bet)
+        depth = int(round(effective / table.big_blind))
+        if depth > self.cfg.pushfold_max_bb or depth < 2:
+            return None
+        table_pf = _load_pushfold()
+        if table_pf is None:
+            return None
+        entry = table_pf["depths"].get(str(min(max(depth, 2), 25)))
+        cls = combo_class(*me.hole)
+        if table.current_bet <= table.big_blind and me.bet < table.big_blind and table.dealer == self.player_id:
+            shove = self.rng.random() < entry["shove"][cls]          # small blind, first to act
+            return ("raise", me.bet + me.stack) if shove else ("fold", 0)
+        if opp.all_in or opp.bet >= effective:                       # facing a shove
+            return ("call", 0) if self.rng.random() < entry["call"][cls] else ("fold", 0)
+        return None
+
     def _decide(self, table):
         me = table.seats[self.player_id]
         if table.current_turn != self.player_id or not me.hole:
             return safe_action(table, self.player_id)
+        if self.cfg.pushfold:
+            choice = self._pushfold(table, me)
+            if choice is not None:
+                self.last_info = {"pushfold": True}
+                return choice
         opps, weights = self._opponents(table)
         if not opps:
             return safe_action(table, self.player_id)

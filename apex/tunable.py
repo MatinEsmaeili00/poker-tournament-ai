@@ -21,7 +21,7 @@ SPACE = {
     "pre_allin_bb": (8.0, 60.0, 25.0),  # consider preflop shoves only at or below this depth
     "allin_spr": (0.5, 5.0, 1.5),       # consider postflop all-in only if stack <= this * pot
     "sigma": (80.0, 400.0, 200.0),      # tournament utility volatility (if tournament=True)
-    "mu_me": (-10.0, 60.0, 20.0),       # our skill drift in the utility (chips/hand)
+    "mu_me": (0.0, 120.0, 40.0),        # our skill drift in the utility (chips/hand); E4b: higher = better so far
     "opp_drift": (0.0, 1.5, 0.5),       # weight of opponents' observed chips/hand
 }
 

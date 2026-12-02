@@ -1,0 +1,74 @@
+{
+ "meta": {
+  "hero": "apex_abs_noeta",
+  "field": "nit,nit,nit,nit,nit",
+  "pool": null,
+  "royale": null,
+  "matches": 300,
+  "series": 1,
+  "players": 6,
+  "seed": 71,
+  "workers": 10,
+  "stack": 1000,
+  "small_blind": 10,
+  "big_blind": 20,
+  "max_hands": 100,
+  "timeout": 5.0,
+  "out": "results/diag/apex_abs_noeta_nits.json",
+  "label": "diag apex_abs_noeta vs 5 nits",
+  "record_stacks": false,
+  "record_dir": null,
+  "cfg": {
+   "starting_stack": 1000,
+   "small_blind": 10,
+   "big_blind": 20,
+   "max_hands": 100,
+   "timeout": 5.0,
+   "enforce_timeout": true,
+   "record_stacks": false
+  }
+ },
+ "elapsed_s": 82.78894829750061,
+ "summary": [
+  {
+   "strategy": "apex_abs_noeta (hero)",
+   "matches": 300,
+   "win_rate": 0.30666666666666664,
+   "win_ci95": 0.05217948284172266,
+   "mean_chips": 1338.72,
+   "bust_rate": 0.4766666666666667,
+   "mean_rank": 3.4583333333333335,
+   "bb_per_100": 23.107149354193197,
+   "decisions": 22170,
+   "lat_mean_ms": 1.0554575532705035,
+   "lat_p50_ms": 1.0076658800244331,
+   "lat_p99_ms": 3.028852865099907,
+   "lat_max_ms": 11.6655882447958,
+   "illegal": 0,
+   "timeouts": 0,
+   "errors": 0,
+   "problems": {}
+  },
+  {
+   "strategy": "nit",
+   "matches": 1500,
+   "win_rate": 0.13866666666666666,
+   "win_ci95": 0.01746526726879295,
+   "mean_chips": 932.256,
+   "bust_rate": 0.362,
+   "mean_rank": 3.5083333333333333,
+   "bb_per_100": -4.25952163378912,
+   "decisions": 115006,
+   "lat_mean_ms": 6.726911131932585,
+   "lat_p50_ms": 6.338122300803661,
+   "lat_p99_ms": 14.26232885569334,
+   "lat_max_ms": 37.991536781191826,
+   "illegal": 1,
+   "timeouts": 0,
+   "errors": 0,
+   "problems": {
+    "illegal raise: A short all-in did not reopen raising": 1
+   }
+  }
+ ]
+}
