@@ -3,7 +3,7 @@
 Living log of the tournament poker AI project: the to-do list, every experiment
 (including failures), and the results. Newest log entries are at the bottom.
 
-**Currently working on:** E7 — fixed Apex (absolute preflop semantics, adaptive range cut, no η) on the full pool; then CMA-ES training.
+**Currently working on:** E10 — CMA-ES tournament training of the utility + decision parameters (`results/tune/run1`); then held-out validation and the final live test.
 
 ## Goal
 
@@ -39,13 +39,14 @@ the most chips) on the official `binaya07/ai-poker-server`, without modifying th
 - [x] Robust WebSocket client: never crash, never disconnect, decision deadline + safe fallback (`apex/client.py`)
 - [x] Action tracker + Bayesian opponent model (from RangeEV/V2) on the fast core (E3)
 - [x] Fix the nit leak: absolute preflop semantics + adaptive range cut (E7)
+- [x] Re-raised situations with data-fitted priors (E8)
 - [ ] Tournament-aware utility (match stage, chip position) instead of raw chip EV (E4/E4b: needs drift; tuning)
 - [ ] Simulation-based search (rollouts with opponent models) vs one-step EV — keep only if it wins
 - [x] Short-stack push/fold equilibrium via CFR+ on a GPU equity matrix (E6: **rejected**, −2.9 pp)
 
 ### Phase 5 — learning and training
 - [x] Recorded match data loader (format documented) + opponent prior fitting (`train/replay.py`, `train/fit_priors.py`; E5)
-- [ ] Hugging Face data experiment (keep only if it helps against held-out opponents)
+- [x] Hugging Face data experiment (E9): human/Pluribus priors **hurt (−7.8 pp)**; not used
 - [x] New opponent generator (parametric families) with a held-out test set (`arena/genbots.py`: 3 train, 4 test families)
 - [ ] Parallel self-play / tournament training of bot parameters
 - [ ] Final evaluation: unseen opponents, many seeds, confidence intervals
@@ -196,6 +197,58 @@ Root causes (all inherited from RangeEV's model, plus one of mine):
 3. My η noise mixing (prior mean ≈ 0.2 uniform hands in every range) inflates equity against tight
    players until showdowns teach otherwise. Removed.
 
+### E8 — re-raised situations (data-fitted) and the drift utility on the full pool
+
+Leak finder (`bench/vs_each.py`, hero vs 5 copies of each of 19 opponent types, 200 matches each,
+apex_fix vs V2): equal on most types, two leaks — **5 calling stations: 47.0% vs 79.5%** (Apex makes
++1286 bb/100 but busts 53%) and **5 V2: 7.5% vs 25.0%**.
+
+Cause of the V2 leak, same family as E7: RangeEV's continue rate is used for players who have
+*already bet this street*, so raising a bettor looked like it had fold equity. New situations
+`pf_reraised`/`post_reraised` with their own continue and aggression models. Their priors were
+first guessed (0.60/0.65 → nits regressed 40.5% → 31.5%) and then **fitted on 1,000 recorded matches**:
+bettors continue **0.94 preflop / 0.99 postflop** when raised, re-raise again 0.57 / 0.78.
+With fitted priors: vs 5 nits **60.0%** (+64 bb/100, V2 40.5%); vs 5 V2 12.0% (V2-in-that-seat 25% ± 6;
+a 6-V2 table is near a mirror match, par 16.7% — the remaining gap is small, see chip-flow below).
+
+`bench/chipflow.py` (net chips by the hero's last decision): Apex's biggest costs vs V2 are folds
+to flop/turn bets (−45.5k / −26.4k over 80 matches) — but V2 in the same seat shows the same
+costs (−43.4k / −20.7k). Not a leak.
+
+Drift utility vs 5 calling stations (200 matches): chip EV 47.0% (bust 53%, +1286 bb/100) →
+μ=40: 73.5% (bust 26%) → **μ=80: 90.0% (bust 10%, +366 bb/100)**: gives up 70% of the chips to
+almost never bust. On the full pool (2,400 paired matches, seed 21):
+
+| hero | win rate | paired diff vs apex | chips | bb/100 |
+|---|---|---|---|---|
+| apex_fix (E7) | 42.6% | −1.5 ± 1.5 | 2380 | +148.6 |
+| **apex** (+ re-raised situations) | **44.1% ± 2.0%** | — | 2468 | +156.0 |
+| apex + utility μ=40, opp-drift 0.5 | 43.5% | −0.6 ± 2.3 | 2182 | +104.2 |
+| apex + utility μ=80, opp-drift 1.0 | 42.5% | −1.7 ± 2.4 | 2036 | +81.8 |
+| V2 (E3) | 43.6% | −0.5 ± 2.5 | 2438 | +137.7 |
+
+Uniform risk aversion is great against bleeding opponents and costly elsewhere; the risk attitude
+must adapt per table (opponent-drift weight vs own drift) → tuned in E10.
+
+### E9 — Hugging Face hand histories as priors
+
+`train/hf_priors.py` replays PHH hands from `takara-ai/poker_hands` (CC-BY-4.0; shard 0 holds all
+10,000 Pluribus hands and 440k HandHQ hands) into exactly the statistics Apex learns:
+
+| statistic | student-bot pool (E8 recordings) | Pluribus + pros (10k hands) | HandHQ humans (124k 6-max hands) |
+|---|---|---|---|
+| continue vs postflop bet @ pot odds 0.33 | **0.89** | 0.41 | 0.37 |
+| continue when raised after betting (post) | **0.99** | 0.43 | 0.55 |
+| re-raise when re-raised postflop | **0.78** | 0.06 | 0.13 |
+| continue vs preflop raise @ 0.33 | 0.37 | 0.24 | 0.25 |
+| c-bet frequency (post_open) | 0.13 | 0.33 | 0.37 |
+
+Bots are calling stations compared to humans. Arena (2,400 paired matches): Apex with Pluribus
+priors **36.3% vs 44.1% (−7.8 ± 2.3 pp)**; with priors fitted on the bot population 44.0% (−0.1 ± 2.0).
+**Conclusion: Hugging Face data can be used (license OK, pipeline works), but it describes a
+different population and makes the bot bluff into callers. It is not used. Recorded data from the
+actual tournament field is what the pipeline is for.**
+
 ## Failures and lessons
 
 - **uint32 overflow in the first Apex build** (`np.where(cont, opp_scores, -1)`): every decision raised,
@@ -208,6 +261,10 @@ Root causes (all inherited from RangeEV's model, plus one of mine):
 - **CFR push/fold equilibrium lost** to exploitative EV (E6), as expected against weak bots.
 - **My η noise mixing hurt** against tight players (E7): mixing 20% uniform hands into a nit's range
   makes every marginal hand look good. Lesson: priors on noise must be small; learn it from showdowns.
+- **Guessed priors for rare situations are dangerous** (E8): a guessed 0.60 "continue when re-raised"
+  made the bot 3-bet nits again (−9 pp). Rare situations never accumulate enough data inside a match,
+  so their priors must come from data.
+- **Human data (HF) as priors: −7.8 pp** (E9): the population matters more than the data volume.
 - **Exploitability bug** in the first CFR report (negative values): the big blind's best response
   omitted the small blind's fold payoff. Fixed; convergence verified.
 - First Rust/C++ comparison was unfair (C++ had `-march=native`, Rust did not): Rust looked 30% slower;
@@ -220,3 +277,5 @@ Root causes (all inherited from RangeEV's model, plus one of mine):
 - 2026-12-02: Apex bot v0 (RangeEV port on Rust core + showdown noise learning) running in the arena.
 - 2026-12-02: E3–E7. Live client + real-server harness. Generated opponent families, prior fitting,
   CMA-ES trainer, GPU equity matrix + CFR+ push/fold (rejected), nit leak found and fixed.
+- 2026-12-02: E8 re-raised situations, calling-station analysis, E9 HF priors (rejected). Live pytest.
+  CMA-ES training started.
