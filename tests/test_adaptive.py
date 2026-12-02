@@ -1,0 +1,107 @@
+"""Table-adaptive risk attitude (E15): table read, results memory, persistence, review labels."""
+
+from dataclasses import replace
+
+from apex.adaptive import FEATURES, ResultsMemory, feature_mu, opponent_features, table_features
+from apex.bot import ApexBot, Config
+from apex.opponents import OpponentModel
+from apex.state import read_table
+from train.review import style
+
+
+def payload(hand=1, profit=0, hands_played=0, ids=("me", "a", "b"), stacks=None):
+    stacks = stacks or {pid: 1000 for pid in ids}
+    hidden = {"rank": "?", "suit": "?", "label": "??"}
+    players = []
+    for pid in ids:
+        players.append({"id": pid, "name": pid, "stack": stacks[pid], "bet": 0, "folded": False, "all_in": False,
+                        "connected": True, "hole_cards": [hidden, hidden],
+                        "profit_loss": profit if pid == "me" else 0,
+                        "hands_played": hands_played})
+    return {"phase": "PREFLOP", "pot": 30, "community_cards": [], "current_turn": "a", "dealer": "me",
+            "small_blind_player": "a", "big_blind_player": "b", "hand_number": hand, "last_action": None,
+            "small_blind": 10, "big_blind": 20, "current_bet": 20, "minimum_raise": 20, "starting_stack": 1000,
+            "max_hands": 100, "hands_completed": hand - 1, "match_complete": False, "players": players}
+
+
+def test_results_memory_accumulates_across_matches():
+    mem = ResultsMemory()
+    t = read_table(payload(hand=50, profit=300, hands_played=49))
+    mem.observe(t, "me", match_id=0)
+    assert mem.totals(t, "me") == (300, 49)
+    t = read_table(payload(hand=100, profit=-200, hands_played=99))
+    mem.observe(t, "me", match_id=0)
+    t2 = read_table(payload(hand=3, profit=40, hands_played=2))
+    mem.observe(t2, "me", match_id=1)                 # new match: the first one is closed
+    assert mem.data == {"a,b": [-200, 99]}
+    assert mem.totals(t2, "me") == (-160, 101)
+    restored = ResultsMemory(mem.to_dict())
+    assert restored.totals(t2, "me") == (-200, 99)    # the match in progress comes from the server
+
+
+def test_results_memory_keeps_tables_apart():
+    mem = ResultsMemory({"a,b": [500, 100]})
+    t = read_table(payload(ids=("me", "c", "d")))
+    mem.observe(t, "me", match_id=0)
+    assert mem.totals(t, "me") == (0, 0)
+
+
+def test_table_mu_uses_features_results_and_bounds():
+    cfg = replace(Config(), tournament=True, mu_me=26.0, adaptive_mu=True,
+                  mu_model={"intercept": 10.0, "coef": {"c_post": 100.0}}, mu_bounds=(10.0, 150.0))
+    bot = ApexBot("me", config=cfg, seed=1)
+    table = bot.observe(payload())
+    feats = table_features(bot.tracker, table, "me")
+    assert set(FEATURES) <= set(feats) and feats["n_opp"] == 2
+    expected = 10.0 + 100.0 * feats["c_post"]
+    assert abs(bot.table_mu(table) - expected) < 1e-9
+    # a calling-station read pushes mu up, clipped at the bound
+    for pid in ("a", "b"):
+        for _ in range(300):
+            bot.tracker.model(pid).record_response("post", 0.33, True)
+    assert bot.table_mu(table) > expected
+    big = replace(cfg, mu_model={"intercept": 1000.0, "coef": {}})
+    assert ApexBot("me", config=big).table_mu(table) == 150.0
+    # results: 100 pseudo-hands of the table estimate + 100 real hands at -50/hand
+    res = replace(cfg, mu_model={"intercept": 60.0, "coef": {}}, results_hands=100.0)
+    bot = ApexBot("me", config=res)
+    table = bot.observe(payload(hand=101, profit=-5000, hands_played=100))
+    assert abs(bot.table_mu(table) - 10.0) < 1e-9     # (100*60 - 5000)/200 = 5 -> clipped to 10
+
+
+def test_fixed_mu_when_not_adaptive():
+    bot = ApexBot("me", config=replace(Config(), tournament=True, mu_me=33.0))
+    assert bot.table_mu(bot.observe(payload())) == 33.0
+
+
+def test_feature_mu_is_linear():
+    assert feature_mu({"c_post": 0.5, "vpip": 0.2}, {"intercept": 1.0, "coef": {"c_post": 10.0, "vpip": -5.0}}) == 5.0
+
+
+def test_model_round_trip_keeps_vpip_and_hands():
+    m = OpponentModel("x")
+    for hit in (True, True, False):
+        m.vpip.add(hit)
+    m.hands = 3
+    back = OpponentModel.from_dict(m.to_dict())
+    assert (back.vpip.hits, back.vpip.trials, back.hands) == (2, 3, 3)
+    old = {k: v for k, v in m.to_dict().items() if k not in ("vpip", "pfr", "hands")}
+    assert OpponentModel.from_dict(old).vpip.trials == 0    # older files still load
+
+
+def test_style_labels():
+    base = {"vpip": 0.30, "pfr": 0.12, "c_post": 0.5, "c_pf": 0.4, "a_post": 0.3, "a_pf": 0.15}
+    assert style({**base, "c_post": 0.9, "a_post": 0.1}) == "calling station"
+    assert style({**base, "vpip": 0.12, "pfr": 0.05, "a_post": 0.1}).startswith("nit")
+    assert style({**base, "vpip": 0.6, "a_pf": 0.5}) == "maniac / loose-aggressive"
+    assert opponent_features(OpponentModel("y")).keys() == set(FEATURES)
+
+
+def test_client_persists_results_memory(tmp_path):
+    from apex.client import Client
+    models = tmp_path / "opponents.json"
+    client = Client("me", "ws://127.0.0.1:1", log_dir=tmp_path / "logs", models_path=models)
+    client.bot.results = ResultsMemory({"a,b": [120, 80]})
+    client._save_models()
+    again = Client("me", "ws://127.0.0.1:1", log_dir=tmp_path / "logs", models_path=models)
+    assert again.bot.results.data == {"a,b": [120, 80]}

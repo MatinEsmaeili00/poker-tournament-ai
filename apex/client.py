@@ -46,6 +46,7 @@ class Client:
         self.models_path = Path(models_path) if models_path else None
         models = self._load_models()
         self.bot = ApexBot(player_id, config=config or Config(), models=models)
+        self._load_results()
         self.log_dir = Path(log_dir)
         self.log_dir.mkdir(parents=True, exist_ok=True)
         stamp = time.strftime("%Y%m%d-%H%M%S")
@@ -67,6 +68,20 @@ class Client:
             log.warning("could not load models: %r", error)
             return {}
 
+    def _results_path(self):
+        return self.models_path.with_name(self.models_path.stem + ".results.json") if self.models_path else None
+
+    def _load_results(self):
+        """Our own results per table from earlier matches (E15 results memory)."""
+        path = self._results_path()
+        if not path or not path.exists():
+            return
+        try:
+            from .adaptive import ResultsMemory
+            self.bot.results = ResultsMemory(json.loads(path.read_text()))
+        except Exception as error:
+            log.warning("could not load results memory: %r", error)
+
     def _save_models(self):
         if not self.models_path:
             return
@@ -74,6 +89,12 @@ class Client:
             tmp = self.models_path.with_suffix(".tmp")
             tmp.write_text(json.dumps({pid: m.to_dict() for pid, m in self.bot.models.items()}))
             tmp.replace(self.models_path)
+            # finished matches only: the match in progress is public in every state
+            # (profit_loss, hands_played), so a restarted client recovers it from the server
+            path = self._results_path()
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(json.dumps(self.bot.results.to_dict()))
+            tmp.replace(path)
         except Exception as error:
             log.warning("could not save models: %r", error)
 

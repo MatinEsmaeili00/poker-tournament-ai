@@ -46,6 +46,14 @@ class Config:
     reraise_situations: bool = True  # separate continue model for players who already bet this street (E8)
     pushfold: bool = False           # heads-up short-stack push/fold equilibrium (models/pushfold.json)
     pushfold_max_bb: float = 12.0
+    # E15: table-adaptive risk attitude. mu_me becomes a function of the table read (opponent
+    # models, apex/adaptive.py) and, if results_hands > 0, of our own results against these
+    # opponents (current match + earlier matches): mu = (results_hands * mu_table + profit) /
+    # (results_hands + hands).
+    adaptive_mu: bool = False
+    mu_model: dict | None = None     # {"intercept": a, "coef": {feature: b}}
+    mu_bounds: tuple = (10.0, 150.0)
+    results_hands: float = 0.0
 
 
 _PUSHFOLD = {}
@@ -78,6 +86,8 @@ class ApexBot:
                                pf_absolute=self.cfg.pf_absolute, adaptive_width=self.cfg.adaptive_width)
         self.last_info = {}
         self.internal_errors = 0        # exceptions caught inside decide (fallback used)
+        from .adaptive import ResultsMemory
+        self.results = ResultsMemory()
         self.utility = None
         if self.cfg.tournament:
             from .tournament import TournamentUtility
@@ -89,7 +99,22 @@ class ApexBot:
         table = read_table(payload)
         self.tracker.observe(table)
         self.last_table = table
+        if table.hand_number > 0 and self.player_id in table.seats:
+            self.results.observe(table, self.player_id, self.tracker.match_id)
         return table
+
+    def table_mu(self, table):
+        """The risk attitude for this table (E15); the fixed mu_me unless adaptive_mu."""
+        if not self.cfg.adaptive_mu or not self.cfg.mu_model:
+            return self.cfg.mu_me
+        from .adaptive import feature_mu, table_features
+        features = table_features(self.tracker, table, self.player_id)
+        mu = self.cfg.mu_me if features is None else feature_mu(features, self.cfg.mu_model)
+        if self.cfg.results_hands > 0:
+            profit, hands = self.results.totals(table, self.player_id)
+            mu = (self.cfg.results_hands * mu + profit) / (self.cfg.results_hands + hands)
+        lo, hi = self.cfg.mu_bounds
+        return min(max(mu, lo), hi)
 
     def report(self):
         """End-of-match summary for experiments: the table read and our result."""
@@ -100,6 +125,8 @@ class ApexBot:
         me = table.seats[self.player_id]
         out = {"mu_used": self.utility.mu_me if self.utility is not None else None,
                "profit": me.profit_loss, "hands": me.hands_played}
+        if self.cfg.adaptive_mu:
+            out["mu_end"] = round(self.table_mu(table), 2)
         pids = [pid for pid in table.order if pid != self.player_id]
         if pids:
             from .adaptive import FEATURES, opponent_features
@@ -247,6 +274,7 @@ class ApexBot:
                        self.cfg.params)
         hands_left = table.max_hands - table.hand_number
         if self.utility is not None and hands_left <= self.cfg.utility_last_hands:
+            self.utility.mu_me = self.table_mu(table)
             (action, amount), value = self.utility.choose(table, self.player_id, opps, out)
         else:
             (action, amount), value = choose_by_mean(out)

@@ -189,6 +189,9 @@ class OpponentModel:
             "continue": {k: [m.alpha_prior, m.observations[-MAX_OBSERVATIONS:]] for k, m in self.continuing.items()},
             "eta_log_post": self.eta_log_post.tolist(),
             "showdowns": self.showdowns,
+            "vpip": [self.vpip.hits, self.vpip.trials],
+            "pfr": [self.pfr.hits, self.pfr.trials],
+            "hands": self.hands,
         }
 
     @classmethod
@@ -209,4 +212,8 @@ class OpponentModel:
             c._dirty = bool(obs)
         m.eta_log_post = np.array(d["eta_log_post"])
         m.showdowns = d["showdowns"]
+        for name in ("vpip", "pfr"):           # absent in files written before E15
+            if name in d:
+                getattr(m, name).hits, getattr(m, name).trials = d[name]
+        m.hands = d.get("hands", 0)
         return m

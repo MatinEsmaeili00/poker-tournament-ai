@@ -41,3 +41,6 @@ results/diag/*.matches.json
 results/e14/*.matches.json
 results/e15/*.matches.json
 results/e16/*.matches.json
+
+# live opponent memory written by the client (private: describes other teams)
+models/opponents*.json
