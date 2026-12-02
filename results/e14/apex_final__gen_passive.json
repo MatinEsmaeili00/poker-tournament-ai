@@ -1,0 +1,74 @@
+{
+ "meta": {
+  "hero": "apex_final",
+  "field": "gen_passive,gen_passive,gen_passive,gen_passive,gen_passive",
+  "pool": null,
+  "royale": null,
+  "matches": 200,
+  "series": 1,
+  "players": 6,
+  "seed": 1401,
+  "workers": 20,
+  "stack": 1000,
+  "small_blind": 10,
+  "big_blind": 20,
+  "max_hands": 100,
+  "timeout": 5.0,
+  "out": "results/e14/apex_final__gen_passive.json",
+  "label": "",
+  "record_stacks": false,
+  "record_dir": null,
+  "cfg": {
+   "starting_stack": 1000,
+   "small_blind": 10,
+   "big_blind": 20,
+   "max_hands": 100,
+   "timeout": 5.0,
+   "enforce_timeout": true,
+   "record_stacks": false
+  }
+ },
+ "elapsed_s": 18.960171222686768,
+ "summary": [
+  {
+   "strategy": "apex_final (hero)",
+   "matches": 200,
+   "win_rate": 0.75,
+   "win_ci95": 0.06001249869818786,
+   "mean_chips": 4157.39,
+   "bust_rate": 0.25,
+   "mean_rank": 1.89,
+   "bb_per_100": 262.4596841230258,
+   "decisions": 28045,
+   "lat_mean_ms": 11.179285009276539,
+   "lat_p50_ms": 9.291713126003742,
+   "lat_p99_ms": 28.859415091574192,
+   "lat_max_ms": 78.14506068825722,
+   "illegal": 0,
+   "timeouts": 0,
+   "errors": 0,
+   "problems": {}
+  },
+  {
+   "strategy": "gen_passive",
+   "matches": 1000,
+   "win_rate": 0.05,
+   "win_ci95": 0.013508367777048417,
+   "mean_chips": 368.522,
+   "bust_rate": 0.814,
+   "mean_rank": 3.822,
+   "bb_per_100": -83.85716562201212,
+   "decisions": 110893,
+   "lat_mean_ms": 0.03977513729826687,
+   "lat_p50_ms": 0.032335519790649414,
+   "lat_p99_ms": 0.09268801659345627,
+   "lat_max_ms": 15.958830714225769,
+   "illegal": 1,
+   "timeouts": 0,
+   "errors": 0,
+   "problems": {
+    "illegal raise: A short all-in did not reopen raising": 1
+   }
+  }
+ ]
+}

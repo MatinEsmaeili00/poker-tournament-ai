@@ -38,6 +38,12 @@ def make_bot(name, player_id, seed=None):
         if priors_path:
             from .extra_bots import load_priors
             overrides["priors"] = load_priors(priors_path)
+        mu_path = overrides.pop("mu_model_path", None)
+        scale = overrides.pop("mu_scale", 1.0)
+        if mu_path:                       # E15: fitted table-read model, optionally rescaled
+            model = json.loads(open(mu_path).read())
+            overrides["mu_model"] = {"intercept": model["intercept"] * scale,
+                                     "coef": {k: v * scale for k, v in model["coef"].items()}}
         cfg = replace(load_final_config(), **overrides)
         return ApexArena(player_id, seed, config=cfg, strategy=name)
     if name.startswith("apex:"):

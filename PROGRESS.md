@@ -70,7 +70,8 @@ opponents; even when it loses a game it learns from it, captures the other playe
 the correct technique; can it learn from Hugging Face?")
 - [x] E13: does Apex get better in later matches against the same opponents? → **no** (flat learning
   curve); corrects the earlier reading of the series field
-- [ ] E14: oracle — the best risk attitude per opponent type (19 types × 6 settings × 200 matches)
+- [x] E14: oracle — the best risk attitude per opponent type (19 types × 6 settings × 200 matches):
+  best setting differs by table, +5.2 pp available on average, up to +23 pp
 - [ ] E15: table-adaptive play: read the table from the opponent models → choose the risk attitude
   (learned from many opponent types), plus learning from our own results across matches
 - [ ] E16: Hugging Face bot-population data (`optimatechlabs/signed-poker-hands-10m`) as priors
@@ -405,6 +406,48 @@ later matches adds nothing measurable; the series field's +10.8 pp over V2 is a 
 lineups (V2 is weak on them), not of memory. Reason: the opponent model's statistics converge within
 a few dozen hands (same finding as E5), so after one match there is little left to learn *about the
 opponents*. What the bot never learns is *how to play this table* (its risk attitude is fixed) — E14/E15.
+
+### E14 — oracle: the best risk attitude depends on the table
+
+The final bot with its utility drift μ (its assumed edge, chips/hand; E4) fixed at 6 values, against
+5 copies of each of the 19 opponent types (200 matches per cell, same seeds for every μ, seed 1401;
+`bench/oracle_mu.py`, `results/e14/`). Win rate %:
+
+| opponents (x5) | mu 10 | mu 26.53 | mu 50 | mu 80 | mu 130 | mu 200 | best mu | gain vs final | chips/hand at mu 26.5 |
+|---|---|---|---|---|---|---|---|---|---|
+| calling_station | 56.5 | 72.0 | 89.5 | 94.5 | 95.0 | 79.0 | 130 | +23.0 | +96 |
+| fold_bot | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 10 | +0.0 | +21 |
+| gen_chart | 32.5 | 38.5 | 28.0 | 26.0 | 24.0 | 13.5 | 26.53 | +0.0 | +5 |
+| gen_eq | 49.0 | 53.0 | 57.0 | 63.0 | 54.5 | 46.2 | 80 | +10.0 | +46 |
+| gen_eq1 | 37.5 | 52.0 | 64.5 | 66.5 | 59.8 | 52.0 | 80 | +14.5 | +55 |
+| gen_lag | 29.5 | 31.0 | 24.5 | 15.5 | 10.0 | 3.0 | 26.53 | +0.0 | +9 |
+| gen_passive | 61.0 | 75.0 | 80.0 | 90.0 | 87.5 | 69.0 | 80 | +15.0 | +52 |
+| gen_shove | 31.5 | 38.5 | 41.0 | 35.2 | 34.0 | 19.5 | 50 | +2.5 | +4 |
+| gen_tilt | 48.0 | 56.5 | 57.5 | 51.5 | 46.0 | 41.5 | 50 | +1.0 | +42 |
+| maniac | 21.0 | 27.5 | 28.0 | 20.0 | 0.5 | 0.0 | 50 | +0.5 | +10 |
+| mirror | 54.5 | 63.5 | 65.0 | 68.5 | 67.5 | 58.5 | 80 | +5.0 | +48 |
+| mirror_loose | 52.0 | 53.0 | 63.5 | 60.5 | 55.0 | 52.0 | 50 | +10.5 | +56 |
+| mirror_tight | 59.0 | 70.0 | 73.0 | 68.0 | 69.5 | 51.0 | 50 | +3.0 | +40 |
+| nit | 63.0 | 60.0 | 63.0 | 65.5 | 65.5 | 31.0 | 80 | +5.5 | +9 |
+| random_bot | 41.5 | 44.0 | 47.0 | 39.5 | 18.0 | 7.5 | 50 | +3.0 | +26 |
+| rangeev | 19.5 | 19.5 | 12.5 | 8.5 | 4.0 | 3.0 | 26.53 | +0.0 | +3 |
+| stab_bot | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 100.0 | 80 | +0.0 | +21 |
+| v1 | 55.5 | 65.0 | 68.5 | 63.0 | 70.5 | 63.0 | 130 | +5.5 | +51 |
+| v2 | 12.0 | 13.5 | 8.2 | 4.0 | 1.5 | 3.0 | 26.53 | +0.0 | -7 |
+
+mean oracle gain over the fixed mu: +5.2 pp
+
+- **The right risk attitude depends on who is at the table.** Against soft tables (calling stations,
+  passive bots, equity-vs-one-hand bots) a cautious utility (μ 80–130) wins up to **+23 pp** more: the
+  bot is far better than them, so it should never risk its stack on a coin flip. Against tough or
+  hyper-aggressive tables (V2, RangeEV, chart bots, LAGs, maniacs) caution is a disaster (V2: 13.5% → 1.5%
+  at μ = 130; maniacs: 27.5% → 0.5%) because they take the blinds and pots it gives up.
+- **The best μ tracks the bot's real edge** at that table (last column: realized chips/hand at μ 26.5):
+  soft tables 40–96 chips/hand → best μ 50–130; tough tables ≤ 10 → best μ 26.5. That is what the
+  utility theory says μ should be (E4).
+- A single fixed μ cannot do both: μ = 50 is +2.1 pp on average but loses 5–10 pp on the tough tables.
+  Choosing per table would gain **+5.2 pp on average** (oracle). → E15: learn to choose μ from the
+  table read.
 
 ## Failures and lessons
 
