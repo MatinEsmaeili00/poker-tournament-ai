@@ -44,3 +44,5 @@ results/e16/*.matches.json
 
 # live opponent memory written by the client (private: describes other teams)
 models/opponents*.json
+results/e15/validation/*.matches.json
+results/e15/vs_each/*.matches.json
