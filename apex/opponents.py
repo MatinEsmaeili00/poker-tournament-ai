@@ -120,11 +120,12 @@ class OpponentModel:
         agg = dict(AGGRESSION_PRIORS)
         cont = dict(CONTINUE_PRIORS)
         if priors:
-            agg.update(priors.get("aggression", {}))
-            cont.update(priors.get("continue", {}))
+            agg.update({k: tuple(v[:2]) for k, v in priors.get("aggression", {}).items()})
+            cont.update({k: tuple(v[:2]) for k, v in priors.get("continue", {}).items()})
         self.aggression = {k: BetaFrequency(*v) for k, v in agg.items()}
         self.continuing = {k: ContinueModel(*v) for k, v in cont.items()}
-        self.eta_log_post = np.log(ETA_PRIOR.copy())
+        eta_prior = np.array(priors["eta_prior"]) if priors and priors.get("eta_prior") else ETA_PRIOR
+        self.eta_log_post = np.log(np.maximum(eta_prior, 1e-9))
         self.showdowns = 0
         self.vpip = BetaFrequency(0.3, 2.0)
         self.pfr = BetaFrequency(0.12, 2.0)

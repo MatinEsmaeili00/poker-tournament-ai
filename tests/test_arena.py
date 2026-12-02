@@ -99,3 +99,13 @@ def test_every_legacy_bot_runs(name):
     bots = lineup([name, "calling_station", "nit"])
     result = MatchRunner(bots, MatchConfig(max_hands=15)).play(5)
     assert result.seats[0].errors == 0
+
+
+@pytest.mark.parametrize("name", ["gen_eq", "gen_chart", "gen_shove", "gen_lag", "gen_passive", "gen_eq1", "gen_tilt"])
+def test_generated_bots_are_legal(name):
+    for seed in range(3):
+        bots = lineup([name, name, "maniac", "random_bot", name, "calling_station"])
+        result = MatchRunner(bots, MatchConfig(max_hands=60)).play(seed)
+        for s in result.seats:
+            if s.strategy == name:
+                assert s.errors == 0 and s.illegal == 0, s.problems

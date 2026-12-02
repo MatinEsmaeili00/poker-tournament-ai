@@ -35,7 +35,8 @@ class Config:
     narrow: bool = True
     tournament: bool = False         # utility of final stacks instead of chip EV (apex/tournament.py)
     sigma: float = 200.0             # utility volatility, fit by train/fit_utility.py (E4)
-    mu_me: float = 0.0
+    mu_me: float = 0.0               # our expected chips/hand (skill drift) in the utility
+    opp_drift_weight: float = 0.0    # weight of opponents' observed chips/hand in the utility
     params: Params = field(default_factory=Params)
     priors: dict | None = None
     budget_s: float = 2.0            # soft deadline for one decision
@@ -61,7 +62,8 @@ class ApexBot:
         self.utility = None
         if self.cfg.tournament:
             from .tournament import TournamentUtility
-            self.utility = TournamentUtility(sigma=self.cfg.sigma, mu_me=self.cfg.mu_me)
+            self.utility = TournamentUtility(sigma=self.cfg.sigma, mu_me=self.cfg.mu_me,
+                                             opp_drift_weight=self.cfg.opp_drift_weight)
 
     # ------------------------------------------------------------------ API
     def observe(self, payload):

@@ -33,7 +33,10 @@ def apex_variant(name, **overrides):
     return factory
 
 
+from .genbots import FAMILIES  # noqa: E402
+
 EXTRA = {
+    **FAMILIES,
     "apex": apex_variant("apex"),
     "apex_port": apex_variant("apex_port", samples=400, use_eta=False, learn_showdowns=False),
     "apex_noeta": apex_variant("apex_noeta", use_eta=False),
@@ -43,4 +46,8 @@ EXTRA = {
     "apex_sized": apex_variant("apex_sized", params=Params(preflop_allin_max_bb=25, allin_spr_max=1.5)),
     "apex_sized_tourn": apex_variant("apex_sized_tourn", tournament=True,
                                      params=Params(preflop_allin_max_bb=25, allin_spr_max=1.5)),
+    "apex_st_mu20": apex_variant("apex_st_mu20", tournament=True, mu_me=20.0, opp_drift_weight=0.5,
+                                 params=Params(preflop_allin_max_bb=25, allin_spr_max=1.5)),
+    "apex_st_mu40": apex_variant("apex_st_mu40", tournament=True, mu_me=40.0, opp_drift_weight=0.5,
+                                 params=Params(preflop_allin_max_bb=25, allin_spr_max=1.5)),
 }

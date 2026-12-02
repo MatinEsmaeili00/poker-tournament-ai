@@ -23,6 +23,7 @@ class Seat:
     profit_loss: int          # settled match result (changes only at payouts)
     contribution: int         # chips put in this hand (all streets)
     hole: list | None         # visible hole cards (ours, or anyone's at showdown)
+    hands_played: int = 0     # settled hands this match (public)
 
     @property
     def can_act(self):
@@ -80,7 +81,8 @@ def read_table(payload):
         seats[p["id"]] = Seat(
             pid=p["id"], stack=stack, bet=p.get("bet", 0), folded=p.get("folded", False),
             all_in=p.get("all_in", False), connected=p.get("connected", True), dealt=len(cards) == 2,
-            profit_loss=profit_loss, contribution=max(0, starting_stack + profit_loss - stack), hole=hole)
+            profit_loss=profit_loss, contribution=max(0, starting_stack + profit_loss - stack), hole=hole,
+            hands_played=p.get("hands_played", 0))
         order.append(p["id"])
     board = [from_server(c) for c in payload.get("community_cards") or []]
     return Table(

@@ -33,10 +33,16 @@ from .registry import make_bot
 ROOT = Path(__file__).resolve().parent.parent
 
 
+RECORD_DIR = None
+
+
 def _job(args):
     lineup, seed, cfg_dict, series, hero_seat = args
     random.seed(seed * 7919 + 17)          # legacy bots sample with the global RNG
     bots = [make_bot(name, f"S{i}", seed=seed * 101 + i) for i, name in enumerate(lineup)]
+    if RECORD_DIR and hero_seat is not None:
+        from .recorder import Recorder
+        bots[hero_seat] = Recorder(bots[hero_seat], Path(RECORD_DIR) / f"{seed}.jsonl.gz")
     runner = MatchRunner(bots, MatchConfig(**cfg_dict))
     out = []
     try:
@@ -153,12 +159,17 @@ def main(argv=None):
     p.add_argument("--out", help="write raw results + summary JSON here")
     p.add_argument("--label", default="")
     p.add_argument("--record-stacks", action="store_true", help="save per-hand stacks (utility fitting)")
+    p.add_argument("--record-dir", help="save every state message the hero sees (JSONL.gz per match)")
     args = p.parse_args(argv)
     if not args.royale and not (args.hero and (args.field or args.pool)):
         p.error("use --royale, or --hero with --field or --pool")
     args.cfg = MatchConfig(starting_stack=args.stack, small_blind=args.small_blind, big_blind=args.big_blind,
                            max_hands=args.max_hands, timeout=args.timeout, record_stacks=args.record_stacks)
 
+    global RECORD_DIR
+    if args.record_dir:
+        Path(args.record_dir).mkdir(parents=True, exist_ok=True)
+        RECORD_DIR = args.record_dir
     jobs = build_jobs(args)
     start = time.time()
     matches = []

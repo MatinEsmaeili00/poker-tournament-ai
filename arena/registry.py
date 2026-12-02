@@ -27,6 +27,10 @@ def names():
 
 def make_bot(name, player_id, seed=None):
     _load()
+    if name.startswith("apex:"):
+        from apex.tunable import from_name
+        from .extra_bots import ApexArena
+        return ApexArena(player_id, seed, config=from_name(name), strategy="apex*")
     if name not in _REGISTRY:
         raise ValueError(f"unknown bot '{name}'. Known: {', '.join(sorted(_REGISTRY))}")
     return _REGISTRY[name](player_id, seed=seed)

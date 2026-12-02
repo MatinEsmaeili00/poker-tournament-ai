@@ -36,6 +36,7 @@ def norm_cdf(x):
 def win_probability(stacks, hands_left, sigma=150.0, mu_me=0.0, mu_opp=0.0):
     """
     stacks: array (m, P), column 0 = us, others = every other seated player (0 = busted).
+    mu_opp: scalar, or array (P-1,) with one drift (chips/hand) per opponent column.
     Returns P(we finish with the most chips) for each of the m rows.
     """
     stacks = np.asarray(stacks, dtype=np.float64)
@@ -44,7 +45,7 @@ def win_probability(stacks, hands_left, sigma=150.0, mu_me=0.0, mu_opp=0.0):
     me = stacks[:, :1] + mu_me * h                     # (m, 1)
     opp = stacks[:, 1:]
     alive = opp > 0
-    opp_mean = opp + mu_opp * h
+    opp_mean = opp + np.asarray(mu_opp, dtype=np.float64) * h
     # (m, nodes, opps)
     z = (me[:, :, None] + v * NODES[None, :, None] - opp_mean[:, None, :]) / v
     p = np.where(alive[:, None, :], norm_cdf(z), 1.0).prod(axis=2)
@@ -53,11 +54,27 @@ def win_probability(stacks, hands_left, sigma=150.0, mu_me=0.0, mu_opp=0.0):
 
 
 class TournamentUtility:
-    def __init__(self, sigma=150.0, mu_me=0.0, mu_opp=0.0, min_hands=0.0):
+    def __init__(self, sigma=150.0, mu_me=0.0, mu_opp=0.0, min_hands=0.0, opp_drift_weight=0.0,
+                 drift_shrink=30.0):
         self.sigma = sigma
         self.mu_me = mu_me
         self.mu_opp = mu_opp
         self.min_hands = min_hands
+        self.opp_drift_weight = opp_drift_weight   # 0 = ignore observed opponent results
+        self.drift_shrink = drift_shrink           # pseudo-hands of zero drift (shrinkage)
+
+    def opponent_drifts(self, table, seats):
+        """Observed chips/hand of each opponent this match (public: profit_loss, hands_played),
+        shrunk toward 0. A bot that bleeds chips is expected to keep bleeding."""
+        if not self.opp_drift_weight:
+            return self.mu_opp
+        out = []
+        for pid in seats[1:]:
+            s = table.seats[pid]
+            hands = getattr(s, "hands_played", 0) or 0
+            rate = s.profit_loss / (hands + self.drift_shrink)
+            out.append(self.mu_opp + self.opp_drift_weight * max(-40.0, min(40.0, rate)))
+        return np.array(out)
 
     def hands_left_after(self, table):
         return max(table.max_hands - table.hand_number, self.min_hands)
@@ -84,17 +101,18 @@ class TournamentUtility:
     def choose(self, table, me_id, opps, out):
         h = self.hands_left_after(table)
         seats = [me_id] + [pid for pid in table.order if pid != me_id]
+        mu_opp = self.opponent_drifts(table, seats)
         base = np.array([[table.seats[pid].stack for pid in seats]], dtype=np.float64)
         # the raise margin is in chips: convert with the local slope dW/dchips
         up = base.copy()
         up[0, 0] += table.big_blind * 5
-        w0, w1 = win_probability(np.vstack([base, up]), h, self.sigma, self.mu_me, self.mu_opp)
+        w0, w1 = win_probability(np.vstack([base, up]), h, self.sigma, self.mu_me, mu_opp)
         scale = max((w1 - w0) / (table.big_blind * 5), 1e-9)
         best_i, best_v = 0, -np.inf
         for i, vec in enumerate(self.stack_vectors(table, me_id, opps, out)):
             # outcomes take few distinct values: evaluate W once per distinct stack vector
             uniq, inverse = np.unique(np.round(vec), axis=0, return_inverse=True)
-            w = win_probability(uniq, h, self.sigma, self.mu_me, self.mu_opp)
+            w = win_probability(uniq, h, self.sigma, self.mu_me, mu_opp)
             value = float(w[inverse.ravel()].mean())
             value -= out.margins[i] * scale
             if value > best_v:
