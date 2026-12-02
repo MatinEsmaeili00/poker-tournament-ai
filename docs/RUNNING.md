@@ -74,6 +74,25 @@ $PY -m train.fit_utility results/util/r.matches.json --hero apex
 ./native/hu_equity models/hu_equity.f32 20000 && $PY -m train.pushfold_cfr
 ```
 
+Table-adaptive risk attitude (E14/E15, docs/LEARNING.md §2):
+
+```bash
+# oracle: the final bot with several fixed risk attitudes vs 5 copies of each opponent type
+$PY -m bench.vs_each --heroes 'apex_final;apex_final:{"mu_me":50};apex_final:{"mu_me":80}' --matches 200 --out results/e14
+$PY -m bench.oracle_mu results/e14
+# table reads + chips/hand of the reference bot, then the regression (held-out families excluded)
+$PY -m bench.vs_each --heroes apex_final --matches 200 --seed 1501 --out results/e15/features
+$PY -m train.fit_mu results/e15/features/*.matches.json --exclude gen_lag,gen_passive,gen_eq1,gen_tilt \
+    --out results/e15/drift_model.json
+# CMA-ES on the table-read -> risk-attitude coefficients (half homogeneous, half mixed tables)
+$PY -m train.tune_mu --generations 8 --popsize 8 --matches 300 --start "$(cat results/e15/tune_start.json)" \
+    --out results/e15/tune
+```
+
+Any configuration file can be seated in the arena: `apex_final` (models/final_config.json),
+`apex_v1` (E10 config), `apex_adaptive` (models/adaptive_config.json), or the final config with
+overrides: `'apex_final:{"mu_me":80}'`, `'apex_final:{"priors_path":"models/priors_hf_bots.json"}'`.
+
 ## 5. Learning from recorded match data
 
 Any JSONL where each line is a server state message works — the live client's `logs/*.jsonl`
@@ -84,6 +103,17 @@ Any JSONL where each line is a server state message works — the live client's 
 $PY -m train.replay logs/*.jsonl --out models/opponents.json
 # population priors (empirical Bayes) for opponents never seen before
 $PY -m train.fit_priors logs/*.jsonl --out models/priors.json
+# what the bot has learned: every opponent's style numbers and label, our results per table
+$PY -m train.review models/opponents-YOUR-ID.json
+```
+
+Hugging Face data (both measured as harmful as priors, see docs/LEARNING.md §4):
+
+```bash
+# Pluribus / HandHQ hands (takara-ai/poker_hands, parquet shards in data/hf/poker_hands/)
+$PY -m train.hf_priors data/hf/poker_hands/train-00000.parquet --source pluribus --out models/priors_hf_pluribus.json
+# a 5-bot table with every hole card (optimatechlabs/signed-poker-hands-10m, bat_*.jsonl.gz in data/hf/optimatech/hands/)
+$PY -m train.hf_bots data/hf/optimatech/hands --out models/priors_hf_bots.json
 ```
 
 To record arena matches: `$PY -m arena.tournament ... --record-dir results/raw/rec`.

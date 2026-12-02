@@ -1,0 +1,27 @@
+{
+ "source": "E10 CMA-ES final mean (results/tune/run1/final_params.json); paired +6.0 \u00b1 2.6 pp vs V2, +5.5 \u00b1 2.4 pp vs untuned Apex (2,400 matches, seed 21)",
+ "config": {
+  "tournament": true,
+  "sigma": 187.98,
+  "mu_me": 26.53,
+  "opp_drift_weight": 0.0826,
+  "samples": 2000,
+  "pf_absolute": true,
+  "adaptive_width": true,
+  "reraise_situations": true,
+  "use_eta": false,
+  "pushfold": false
+ },
+ "params": {
+  "realization": {
+   "PREFLOP": 0.7654,
+   "FLOP": 0.7787,
+   "TURN": 0.8429,
+   "RIVER": 1.0
+  },
+  "in_position_bonus": 0.0,
+  "raise_margin": 0.0489,
+  "preflop_allin_max_bb": 26.89,
+  "allin_spr_max": 0.5
+ }
+}

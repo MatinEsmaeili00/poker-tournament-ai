@@ -13,6 +13,7 @@ match with the most chips — not chips per hand. Every design choice is backed 
 |---|---|
 | [`PROGRESS.md`](PROGRESS.md) | To-do list, experiments E1…, failures and lessons, log |
 | [`docs/ALGORITHMS.md`](docs/ALGORITHMS.md) | How the bot works, step by step |
+| [`docs/LEARNING.md`](docs/LEARNING.md) | How it learns: opponents, its own results, training, Hugging Face |
 | [`docs/STUDY.md`](docs/STUDY.md) | Analysis of the 4 existing repositories and the server rules |
 | [`docs/RESEARCH_NOTES.md`](docs/RESEARCH_NOTES.md) | CFR/MCCFR, Bayesian modeling, search, RL: what fits this game |
 | [`docs/HF_RESEARCH.md`](docs/HF_RESEARCH.md) | Hugging Face datasets/models survey and what we use |
