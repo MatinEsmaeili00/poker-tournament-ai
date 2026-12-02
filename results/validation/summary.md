@@ -16,3 +16,10 @@
 | series | v2 | 40.4% ± 2.8 | 2272 | 56% | +128.8 | 15.4/41/103 | 0 | 0 | 0 |
 | series | rangeev | 24.2% ± 2.4 | 1411 | 74% | +69.7 | 2.9/9/26 | 0 | 0 | 0 |
 | series | v1 | 16.8% ± 2.1 | 926 | 82% | -12.5 | 11.6/28/81 | 3 | 0 | 0 |
+
+Added after E15b (same seeds and matches; `apex_adaptive2` = the adaptive configuration now in models/final_config.json; the `apex_final` rows above are the E10 configuration, now `apex_v1`):
+
+| heldout | apex_adaptive2 | 52.1% ± 2.8 | 2495 | 47% | +119.7 | 11.3/28/89 | 0 | 0 | 0 |
+| legacy | apex_adaptive2 | 49.9% ± 2.8 | 2325 | 48% | +97.5 | 11.1/23/76 | 0 | 0 | 0 |
+| mixed | apex_adaptive2 | 47.9% ± 2.8 | 2229 | 50% | +89.9 | 11.3/25/69 | 0 | 0 | 0 |
+| series | apex_adaptive2 | 51.8% ± 2.8 | 2374 | 46% | +98.9 | 11.2/25/65 | 0 | 0 | 0 |

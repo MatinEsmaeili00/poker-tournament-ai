@@ -23,7 +23,7 @@ def style(f):
     if f["c_post"] >= 0.80 and f["a_post"] < 0.35:
         return "calling station"
     loose = f["vpip"] >= 0.40
-    tight = f["vpip"] <= 0.18
+    tight = f["vpip"] <= 0.22
     aggressive = f["a_pf"] >= 0.30 or f["a_post"] >= 0.50
     passive = f["pfr"] <= 0.08 and f["a_post"] < 0.25
     if tight and not aggressive:

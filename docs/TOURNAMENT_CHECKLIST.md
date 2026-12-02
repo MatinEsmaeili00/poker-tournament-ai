@@ -23,4 +23,8 @@
 
 ## After each match
 - `logs/YOUR-ID-*.jsonl` contains every message; opponent models are saved automatically to
-  `models/opponents-YOUR-ID.json` after every hand and reloaded on restart.
+  `models/opponents-YOUR-ID.json` after every hand and reloaded on restart (our own results per
+  table go to `models/opponents-YOUR-ID.results.json`).
+- See what the bot learned about each opponent and which risk attitude it will use against them:
+  `python -m train.review models/opponents-YOUR-ID.json`
+- These files describe other teams' bots: keep them private (they are git-ignored).

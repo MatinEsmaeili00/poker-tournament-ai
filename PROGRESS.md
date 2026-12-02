@@ -3,9 +3,9 @@
 Living log of the tournament poker AI project: the to-do list, every experiment
 (including failures), and the results. Newest log entries are at the bottom.
 
-**Status:** v1 complete and validated (`python -m apex` with `models/final_config.json`).
-**Now (Phase 7):** learning from every opponent type — adapting the play to the table, learning from
-each match's result, and a second Hugging Face test with bot (not human) data. See the to-do list.
+**Status:** complete and validated, including Phase 7. The tournament bot is `python -m apex` with
+`models/final_config.json` (E10 parameters + the table-adaptive risk attitude of E15b). How it learns
+(opponents, its own results, training, Hugging Face): `docs/LEARNING.md`.
 Next steps when you have them: your recorded opponent logs → `train.replay` / `train.fit_priors`
 (see docs/RUNNING.md §5), and re-running `tests/test_live.py` against the server version used on the day.
 
@@ -78,7 +78,7 @@ the correct technique; can it learn from Hugging Face?")
   +4.4 pp on new seeds, adopted**
 - [x] E16: Hugging Face bot-population data (`optimatechlabs/signed-poker-hands-10m`) as priors → **−3.3 pp, not used**
 - [x] Held-out validation of the adaptive bot vs the fixed-μ bot (paired, new seeds): E15b
-- [ ] Final validation vs V2/RangeEV/v1 (seeds 9001, as before), live test, docs
+- [x] Final validation vs V2/RangeEV/team v1 (seeds 9001, as before), live test, docs (`docs/LEARNING.md`)
 
 ## Experiments and results
 
@@ -530,6 +530,29 @@ chips (bb/100 down) and fewer busts, more wins. Latency unchanged (11 ms mean).
 **Adopted**: `models/final_config.json` (the E10 configuration is kept as `models/final_config_v1.json`,
 arena name `apex_v1`).
 
+### Final validation of the adaptive bot (seeds 9001, the same 1,200 matches per field as before)
+
+`results/validation/summary.md`, `results/validation/paired_adaptive.md`. Apex = adaptive (now
+`models/final_config.json`), Apex E10 = the previous final configuration:
+
+| field | Apex | Apex E10 | V2 | RangeEV | team v1 | Apex − Apex E10 | Apex − V2 |
+|---|---|---|---|---|---|---|---|
+| held-out families | **52.1%** | 46.2% | 39.8% | 25.8% | 18.3% | **+5.8 ± 2.4** | **+12.2 ± 3.4** |
+| existing bots | **49.9%** | 48.1% | 44.4% | 25.8% | 20.3% | **+1.8 ± 1.6** | **+5.5 ± 3.6** |
+| mixed (19 types) | **47.9%** | 46.8% | 40.5% | 25.8% | 18.2% | +1.1 ± 1.7 | **+7.5 ± 3.6** |
+| 5-match series | **51.8%** | 51.2% | 40.4% | 24.2% | 16.8% | +0.6 ± 2.4 | **+11.4 ± 3.6** |
+
+Standard pool (seed 21, 2,400 matches): **50.9%** (+1.4 ± 1.1 vs E10, +7.3 ± 2.6 vs V2). Across both
+validation seed sets (9601 and 9001; 9,600 paired matches) the adaptive bot is ahead of the E10
+configuration in all 8 field runs (+0.6 to +5.8 pp), largest on the held-out families. 0 illegal
+actions, 0 timeouts, 0 errors; 11 ms mean.
+
+Live, real official server (`live/run_live_match.py`, final config, vs nit, maniac, calling station,
+V2, gen_eq; instructor Start + Restart): 3 matches, **2 wins**, 344 decisions, latency 12.7 / 20.4 /
+20.7 ms (mean / p99 / max), 0 rejected actions, 0 server timeouts. `train.review` on the saved models
+labels the opponents correctly (nit, maniac, calling station, loose equity bot). The results memory
+file was written and reloaded. All 54 tests pass (incl. the real-server test).
+
 ## Failures and lessons
 
 - **uint32 overflow in the first Apex build** (`np.where(cont, opp_scores, -1)`): every decision raised,
@@ -577,3 +600,9 @@ arena name `apex_v1`).
 - 2026-12-02: client hardening (seat-loss bug fixed, fault-injection tests), large tables, E10 training
   (+6.0 pp vs V2), E11 samples, E12 endgame utility, final config frozen, held-out validation (Apex
   first in every field), final live test. All 44 tests pass.
+- 2026-12-02 (Phase 7, second request): E13 no cross-match memory effect (series claim corrected);
+  E14 oracle risk attitude per opponent type (+5.2 pp available); E16 Hugging Face bot-table priors
+  −3.3 pp (not used); E15 table read → risk attitude, fitted on 5,400 and trained on 24,000 matches
+  against 15 opponent types; round 1 n.s., E15b (floor) +2.1 to +4.4 pp on new seeds → adopted;
+  final validation +5.5 to +12.2 pp vs V2; live test 2/3 wins; `train.review`, `docs/LEARNING.md`.
+  All 54 tests pass.
