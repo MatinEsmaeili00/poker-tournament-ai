@@ -1,0 +1,30 @@
+{
+ "intercept": 0.611,
+ "coef": {
+  "vpip": 189.083,
+  "pfr": -400.0,
+  "a_post": 107.988,
+  "a_pf": -269.642
+ },
+ "bounds": [
+  10.0,
+  150.0
+ ],
+ "types": [
+  "v1",
+  "v2",
+  "rangeev",
+  "calling_station",
+  "fold_bot",
+  "maniac",
+  "mirror",
+  "mirror_loose",
+  "mirror_tight",
+  "nit",
+  "random_bot",
+  "stab_bot",
+  "gen_eq",
+  "gen_chart",
+  "gen_shove"
+ ]
+}

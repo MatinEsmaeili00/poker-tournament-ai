@@ -1,0 +1,41 @@
+{
+ "source": "E15: E10 final config + table-adaptive risk attitude (train/tune_mu.py final mean, results/e15/tune/final_model.json)",
+ "config": {
+  "tournament": true,
+  "sigma": 187.98,
+  "mu_me": 26.53,
+  "opp_drift_weight": 0.0826,
+  "samples": 2000,
+  "pf_absolute": true,
+  "adaptive_width": true,
+  "reraise_situations": true,
+  "use_eta": false,
+  "pushfold": false,
+  "adaptive_mu": true,
+  "mu_bounds": [
+   10.0,
+   150.0
+  ],
+  "mu_model": {
+   "intercept": 0.611,
+   "coef": {
+    "vpip": 189.083,
+    "pfr": -400.0,
+    "a_post": 107.988,
+    "a_pf": -269.642
+   }
+  }
+ },
+ "params": {
+  "realization": {
+   "PREFLOP": 0.7654,
+   "FLOP": 0.7787,
+   "TURN": 0.8429,
+   "RIVER": 1.0
+  },
+  "in_position_bonus": 0.0,
+  "raise_margin": 0.0489,
+  "preflop_allin_max_bb": 26.89,
+  "allin_spr_max": 0.5
+ }
+}
