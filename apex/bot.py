@@ -34,6 +34,8 @@ class Config:
     adaptive: bool = True
     narrow: bool = True
     tournament: bool = False         # utility of final stacks instead of chip EV (apex/tournament.py)
+    sigma: float = 200.0             # utility volatility, fit by train/fit_utility.py (E4)
+    mu_me: float = 0.0
     params: Params = field(default_factory=Params)
     priors: dict | None = None
     budget_s: float = 2.0            # soft deadline for one decision
@@ -55,10 +57,11 @@ class ApexBot:
         self.tracker = Tracker(player_id, self.models, adaptive=self.cfg.adaptive, narrow=self.cfg.narrow,
                                learn_showdowns=self.cfg.learn_showdowns, priors=self.cfg.priors)
         self.last_info = {}
+        self.internal_errors = 0        # exceptions caught inside decide (fallback used)
         self.utility = None
         if self.cfg.tournament:
             from .tournament import TournamentUtility
-            self.utility = TournamentUtility()
+            self.utility = TournamentUtility(sigma=self.cfg.sigma, mu_me=self.cfg.mu_me)
 
     # ------------------------------------------------------------------ API
     def observe(self, payload):
@@ -67,17 +70,28 @@ class ApexBot:
         return table
 
     def decide(self, payload):
+        """observe + choose + commit (what the arena and simple callers use)."""
         table = self.observe(payload)
+        action, amount = self.choose(table)
+        self.commit(table, action, amount)
+        return action, amount
+
+    def choose(self, table):
+        """Pick a legal action for the observed table. Does not change tracker state."""
         start = time.perf_counter()
         try:
             action, amount = self._decide(table)
         except Exception as error:          # never crash at the table
+            self.internal_errors += 1
             self.last_info = {"error": repr(error)}
             action, amount = safe_action(table, self.player_id)
         action, amount = self.make_legal(table, action, amount)
-        self.tracker.after_our_action(table, action, amount)
         self.last_info["ms"] = (time.perf_counter() - start) * 1000
         return action, amount
+
+    def commit(self, table, action, amount):
+        """Record the action actually sent (short all-in rule, pending responses)."""
+        self.tracker.after_our_action(table, action, amount)
 
     # ------------------------------------------------------------- legality
     def may_raise(self, table):

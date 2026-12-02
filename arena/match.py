@@ -36,6 +36,7 @@ class MatchConfig:
     max_hands: int = 100
     timeout: float = 5.0          # server turn timeout (seconds)
     enforce_timeout: bool = True  # apply check/fold when a decision is slower than timeout
+    record_stacks: bool = False   # keep every seat's stack at the start of each hand
 
 
 @dataclass
@@ -62,6 +63,7 @@ class MatchResult:
     seed: int
     hands: int
     seats: list
+    stacks: list = field(default_factory=list)   # [hand_number, [stack per seat]] at hand start
 
 
 def _copy(payload):
@@ -103,8 +105,12 @@ class MatchRunner:
             engine.add_player(bot.player_id, bot.player_id)
             self._results[bot.player_id] = SeatResult(i, bot.player_id, bot.strategy)
         by_id = {b.player_id: b for b in self.bots}
+        internal_start = {b.player_id: getattr(b, "internal_errors", 0) for b in self.bots}
 
+        trajectory = []
         while not engine.match_complete and engine.can_start_hand():
+            if cfg.record_stacks:
+                trajectory.append([engine.hand_number + 1, [engine.players[b.player_id].stack for b in self.bots]])
             engine.start_hand()
             for pid, player in engine.players.items():
                 if player.hole_cards:
@@ -122,6 +128,12 @@ class MatchRunner:
                 engine.finalize_showdown()
                 self._broadcast(engine)
 
+        for bot in self.bots:              # exceptions a bot caught itself (it fell back to check/fold)
+            caught = getattr(bot, "internal_errors", 0) - internal_start[bot.player_id]
+            if caught:
+                res = self._results[bot.player_id]
+                res.errors += caught
+                res.problems["internal fallback"] = res.problems.get("internal fallback", 0) + caught
         stacks = {pid: p.stack for pid, p in engine.players.items()}
         best = max(stacks.values())
         leaders = [pid for pid, s in stacks.items() if s == best]
@@ -135,7 +147,7 @@ class MatchRunner:
             first = ordered.index(s)
             last = len(ordered) - 1 - ordered[::-1].index(s)
             res.rank = (first + last) / 2 + 1
-        return MatchResult(seed, engine.hands_completed, [self._results[b.player_id] for b in self.bots])
+        return MatchResult(seed, engine.hands_completed, [self._results[b.player_id] for b in self.bots], trajectory)
 
     def _turn(self, engine, bot):
         res = self._results[bot.player_id]

@@ -45,13 +45,17 @@ class Params:
     in_position_bonus: float = IN_POSITION_BONUS
     raise_fractions: tuple = RAISE_FRACTIONS
     raise_margin: float = RAISE_MARGIN
+    # All-in restrictions (None = always consider all-in, RangeEV's behaviour):
+    preflop_allin_max_bb: float | None = None   # shove preflop only if effective stack <= this many bb
+    allin_spr_max: float | None = None          # postflop all-in only if stack <= this * pot
+    preflop_fractions: tuple | None = None      # raise sizes preflop (default: raise_fractions)
 
     def __post_init__(self):
         if self.realization is None:
             self.realization = dict(REALIZATION)
 
 
-def raise_targets(current_bet, minimum_raise, my_bet, my_stack, pot, fractions):
+def raise_targets(current_bet, minimum_raise, my_bet, my_stack, pot, fractions, allow_allin=True):
     high = my_bet + my_stack
     if high <= current_bet:
         return []
@@ -62,8 +66,14 @@ def raise_targets(current_bet, minimum_raise, my_bet, my_stack, pot, fractions):
     targets = set()
     for f in fractions:
         t = f * pot if current_bet == 0 else current_bet + f * (pot + to_call)
-        targets.add(int(min(max(round(t), low), high)))
-    targets.add(high)
+        t = int(min(max(round(t), low), high))
+        if t >= 0.6 * high:          # a raise this big commits us: make it the all-in
+            t = high
+        targets.add(t)
+    if allow_allin:
+        targets.add(high)
+    elif high in targets and len(targets) > 1:
+        targets.discard(high)
     return sorted(targets)
 
 
@@ -72,13 +82,15 @@ class Outcomes:
 
     def __init__(self):
         self.actions = []       # (action, amount)
-        self.samples = []       # np.ndarray per action
+        self.samples = []       # np.ndarray per action: our chips vs folding now
         self.margins = []       # EV handicap per action (chips)
+        self.flows = []         # (opp_pay (n,k) | None, winner (n,) opp index or -1, rest (n,) chips)
 
-    def add(self, action, amount, values, margin=0.0):
+    def add(self, action, amount, values, margin=0.0, flow=None):
         self.actions.append((action, amount))
         self.samples.append(values)
         self.margins.append(margin)
+        self.flows.append(flow)
 
 
 def evaluate(table, me, opps, my_scores, opp_scores, opp_combos, in_position, can_raise, params):
@@ -100,24 +112,36 @@ def evaluate(table, me, opps, my_scores, opp_scores, opp_combos, in_position, ca
         us[:, i] = o.u[opp_combos[:, i]]
 
     best_all = opp_scores.max(axis=1)
+    winner_all = opp_scores.argmax(axis=1)
     ties_all = (opp_scores == best_all[:, None]).sum(axis=1)
     share_all = np.where(my_scores > best_all, 1.0, np.where(my_scores == best_all, 1.0 / (ties_all + 1), 0.0))
 
     out = Outcomes()
     if to_call == 0:
-        out.add("check", 0, realization * share_all * pot)
+        take = realization * share_all * pot
+        out.add("check", 0, take, flow=(None, winner_all, pot - take))
     else:
         add = min(to_call, me.stack)
         effective_pot = pot - sum(max(0, o.bet - my_cap) for o in opps)
         r = 1.0 if (add == me.stack or nobody_can_act) else realization
-        out.add("fold", 0, np.zeros(n))
-        out.add("call", 0, r * share_all * (effective_pot + add) - add)
+        out.add("fold", 0, np.zeros(n), flow=(None, winner_all, np.full(n, float(pot))))
+        take = r * share_all * (effective_pot + add)
+        out.add("call", 0, take - add, flow=(None, winner_all, effective_pot + add - take))
 
     if can_raise:
         margin = params.raise_margin * max(pot, table.big_blind)
         preflop = street == "PREFLOP"
+        allow_allin = True
+        biggest_opp = max((o.bet + o.stack for o in opps), default=0)
+        effective = min(my_cap, biggest_opp)
+        if preflop and params.preflop_allin_max_bb is not None:
+            allow_allin = (effective <= params.preflop_allin_max_bb * table.big_blind
+                           or to_call >= my_cap / 3)
+        if not preflop and params.allin_spr_max is not None:
+            allow_allin = me.stack <= params.allin_spr_max * pot or to_call >= my_cap / 3
+        fractions = params.preflop_fractions if (preflop and params.preflop_fractions) else params.raise_fractions
         for target in raise_targets(table.current_bet, table.minimum_raise, me.bet, me.stack, pot,
-                                    params.raise_fractions):
+                                    fractions, allow_allin):
             my_add = target - me.bet
             pot_after = pot + my_add
             th = np.empty(k, dtype=np.float32)
@@ -146,8 +170,12 @@ def evaluate(table, me, opps, my_scores, opp_scores, opp_combos, in_position, ca
             masked = np.where(cont, opp_scores, -1).max(axis=1)
             ties = (cont & (opp_scores == masked[:, None])).sum(axis=1)
             share = np.where(my_scores > masked, 1.0, np.where(my_scores == masked, 1.0 / (ties + 1), 0.0))
-            called = r * share * (pot + eff_add + extra) - eff_add
-            out.add("raise", target, np.where(anyone, called, float(pot)), margin)
+            final_pot = pot + eff_add + extra
+            take = r * share * final_pot
+            called = take - eff_add
+            winner = np.where(cont, opp_scores, -1).argmax(axis=1)
+            flow = (cont * adds[None, :], np.where(anyone, winner, -1), np.where(anyone, final_pot - take, 0.0))
+            out.add("raise", target, np.where(anyone, called, float(pot)), margin, flow)
     out.equity = float(share_all.mean())
     return out
 

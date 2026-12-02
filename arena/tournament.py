@@ -34,7 +34,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def _job(args):
-    lineup, seed, cfg_dict, series = args
+    lineup, seed, cfg_dict, series, hero_seat = args
     random.seed(seed * 7919 + 17)          # legacy bots sample with the global RNG
     bots = [make_bot(name, f"S{i}", seed=seed * 101 + i) for i, name in enumerate(lineup)]
     runner = MatchRunner(bots, MatchConfig(**cfg_dict))
@@ -42,8 +42,11 @@ def _job(args):
     try:
         for m in range(series):
             result = runner.play(seed * 1000 + m)
-            out.append({"seed": result.seed, "hands": result.hands,
-                        "seats": [asdict(s) for s in result.seats]})
+            seats = [asdict(s) for s in result.seats]
+            if hero_seat is not None:
+                seats[hero_seat]["strategy"] += " (hero)"
+            out.append({"seed": result.seed, "hands": result.hands, "stacks": result.stacks,
+                        "hero_seat": hero_seat, "seats": seats})
     finally:
         for bot in bots:
             bot.close()
@@ -56,6 +59,7 @@ def build_jobs(args):
     n = args.players
     for i in range(args.matches // args.series):
         seed = args.seed * 1_000_003 + i
+        hero_seat = None
         if args.royale:
             pool = args.royale.split(",")
             lineup = rng.sample(pool, n) if len(pool) >= n else [rng.choice(pool) for _ in range(n)]
@@ -68,7 +72,8 @@ def build_jobs(args):
                 opps = [rng.choice(pool) for _ in range(n - 1)]
             seat = i % n                       # hero rotates through every seat
             lineup = opps[:seat] + [args.hero] + opps[seat:]
-        jobs.append((lineup, seed, vars(args.cfg), args.series))
+            hero_seat = seat
+        jobs.append((lineup, seed, vars(args.cfg), args.series, hero_seat))
     return jobs
 
 
@@ -147,11 +152,12 @@ def main(argv=None):
     p.add_argument("--timeout", type=float, default=5.0)
     p.add_argument("--out", help="write raw results + summary JSON here")
     p.add_argument("--label", default="")
+    p.add_argument("--record-stacks", action="store_true", help="save per-hand stacks (utility fitting)")
     args = p.parse_args(argv)
     if not args.royale and not (args.hero and (args.field or args.pool)):
         p.error("use --royale, or --hero with --field or --pool")
     args.cfg = MatchConfig(starting_stack=args.stack, small_blind=args.small_blind, big_blind=args.big_blind,
-                           max_hands=args.max_hands, timeout=args.timeout)
+                           max_hands=args.max_hands, timeout=args.timeout, record_stacks=args.record_stacks)
 
     jobs = build_jobs(args)
     start = time.time()
@@ -163,7 +169,7 @@ def main(argv=None):
             if (i + 1) % max(1, len(jobs) // 10) == 0:
                 print(f"  {i + 1}/{len(jobs)} jobs, {time.time() - start:.0f}s", file=sys.stderr, flush=True)
     elapsed = time.time() - start
-    rows = summarize(matches, args.big_blind, focus=args.hero)
+    rows = summarize(matches, args.big_blind, focus=f"{args.hero} (hero)" if args.hero else None)
     print(f"\n{args.label} {len(matches)} matches, {sum(m['hands'] for m in matches)} hands, "
           f"{elapsed:.0f}s on {args.workers} workers")
     print(format_table(rows))
@@ -177,7 +183,8 @@ def main(argv=None):
         meta["cfg"] = vars(args.cfg)
         out.write_text(json.dumps({"meta": meta, "elapsed_s": elapsed, "summary": rows}, indent=1))
         raw = out.with_suffix(".matches.json")
-        raw.write_text(json.dumps([{"seed": m["seed"], "hands": m["hands"],
+        raw.write_text(json.dumps([{"seed": m["seed"], "hands": m["hands"], "stacks": m.get("stacks", []),
+                                    "hero_seat": m.get("hero_seat"),
                                     "seats": [{k: v for k, v in s.items() if k != "times"} for s in m["seats"]]}
                                    for m in matches]))
     return rows
