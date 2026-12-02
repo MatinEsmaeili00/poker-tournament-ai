@@ -18,7 +18,7 @@ your turn ──────► ranges ──► Rust Monte Carlo: deal opponent
               ──► value = mean chips, or mean P(win match) of the resulting stacks  §6
               ──► best action ──► legality guard ──► send                         §7
 ```
-Typical latency: **1 ms** chip-EV, **~11 ms** with the tournament utility (server limit 5 s).
+Typical latency: **1 ms** chip-EV, **~11 ms** with the tournament utility (p99 25 ms; server limit 5 s).
 
 ## 1. Knowing what happened (tracker)
 
@@ -122,6 +122,20 @@ same matches (common random numbers) against the training population — 12 exis
 generated families, and copies of Apex (self-play) — on all 20 cores; the score is tournament
 win rate. Validation uses held-out families and new seeds only.
 
+### The trained configuration (`models/final_config.json`)
+
+| parameter | hand-set | trained (E10) | meaning |
+|---|---|---|---|
+| realization preflop / flop / turn | 0.90 / 0.93 / 0.96 | **0.77 / 0.78 / 0.84** | share of equity a passive line realizes |
+| position bonus | 0.03 | 0.00 | |
+| raise margin | 0.02 × pot | 0.049 × pot | a raise must beat calling/checking by this much |
+| preflop all-in considered at ≤ | 25 bb | 26.9 bb | |
+| postflop all-in considered if stack ≤ | 1.5 × pot | **0.5 × pot** | almost never stack off postflop by choice |
+| utility σ / μ_me / opponent-drift | — | 188 / 26.5 / 0.08 | moderately risk-averse tournament utility |
+
+Result: 49.6% win rate on the standard pool, **+6.0 ± 2.6 pp vs V2** (paired), and the tournament
+utility contributes +2.6 pp over chip EV with the same parameters while winning fewer chips.
+
 ## 9. What was tried and rejected (with numbers in PROGRESS.md)
 
 | idea | result |
@@ -131,4 +145,5 @@ win rate. Validation uses held-out families and new seeds only.
 | η noise mixing into ranges | hurts vs tight players (E7) |
 | CFR+ heads-up push/fold equilibrium | −2.9 pp vs exploitative EV at 10 bb (E6) |
 | Priors from Hugging Face human / Pluribus hands | −7.8 pp (E9): a different population |
-| More Monte Carlo samples (CUDA) | not needed: 2,000 Rust samples ≈ 1 ms (E11 measures 500 vs 8,000) |
+| More Monte Carlo samples (500 / 2,000 / 8,000) | identical results (E11): the opponent model, not sampling noise, limits decisions |
+| Utility only in the last 15/30 hands | +0.4 pp (E12); the always-on tuned utility is better (+2.6 pp) |
