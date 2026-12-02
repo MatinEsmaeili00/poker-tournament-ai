@@ -105,3 +105,19 @@ def test_client_persists_results_memory(tmp_path):
     client._save_models()
     again = Client("me", "ws://127.0.0.1:1", log_dir=tmp_path / "logs", models_path=models)
     assert again.bot.results.data == {"a,b": [120, 80]}
+
+
+def test_final_config_decides_with_adaptive_mu():
+    from apex.final import load_final_config
+    cfg = load_final_config()
+    bot = ApexBot("me", config=cfg, seed=3)
+    p = payload(hand=1)
+    p["current_turn"] = "me"
+    p["players"][0]["hole_cards"] = [{"rank": 14, "suit": "spades", "label": "AS"},
+                                     {"rank": 13, "suit": "spades", "label": "KS"}]
+    action, amount = bot.decide(p)
+    assert bot.internal_errors == 0 and "error" not in bot.last_info
+    assert action in ("fold", "call", "raise")
+    if cfg.tournament and cfg.adaptive_mu:
+        lo, hi = cfg.mu_bounds
+        assert lo <= bot.utility.mu_me <= hi

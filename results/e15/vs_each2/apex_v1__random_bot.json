@@ -1,0 +1,75 @@
+{
+ "meta": {
+  "hero": "apex_v1",
+  "field": "random_bot,random_bot,random_bot,random_bot,random_bot",
+  "pool": null,
+  "royale": null,
+  "matches": 200,
+  "series": 1,
+  "players": 6,
+  "seed": 9602,
+  "workers": 20,
+  "stack": 1000,
+  "small_blind": 10,
+  "big_blind": 20,
+  "max_hands": 100,
+  "timeout": 5.0,
+  "out": "results/e15/vs_each2/apex_v1__random_bot.json",
+  "label": "",
+  "record_stacks": false,
+  "record_dir": null,
+  "cfg": {
+   "starting_stack": 1000,
+   "small_blind": 10,
+   "big_blind": 20,
+   "max_hands": 100,
+   "timeout": 5.0,
+   "enforce_timeout": true,
+   "record_stacks": false
+  }
+ },
+ "elapsed_s": 9.495567321777344,
+ "summary": [
+  {
+   "strategy": "apex_v1 (hero)",
+   "matches": 200,
+   "win_rate": 0.455,
+   "win_ci95": 0.06901524324379361,
+   "mean_chips": 2253.095,
+   "bust_rate": 0.54,
+   "mean_rank": 2.625,
+   "bb_per_100": 128.2332173557102,
+   "decisions": 16050,
+   "lat_mean_ms": 9.32479868727124,
+   "lat_p50_ms": 8.494224399328232,
+   "lat_p99_ms": 19.329559057950974,
+   "lat_max_ms": 73.47117178142071,
+   "illegal": 0,
+   "timeouts": 0,
+   "errors": 0,
+   "problems": {}
+  },
+  {
+   "strategy": "random_bot",
+   "matches": 1000,
+   "win_rate": 0.109,
+   "win_ci95": 0.019315598629087324,
+   "mean_chips": 749.381,
+   "bust_rate": 0.832,
+   "mean_rank": 3.675,
+   "bb_per_100": -77.01874615857407,
+   "decisions": 26705,
+   "lat_mean_ms": 0.01205272848430677,
+   "lat_p50_ms": 0.010112300515174866,
+   "lat_p99_ms": 0.02827215939760208,
+   "lat_max_ms": 9.559843689203262,
+   "illegal": 899,
+   "timeouts": 0,
+   "errors": 0,
+   "problems": {
+    "illegal raise: Raise target must exceed the current bet": 887,
+    "illegal raise: A short all-in did not reopen raising": 12
+   }
+  }
+ ]
+}

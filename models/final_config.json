@@ -1,5 +1,5 @@
 {
- "source": "E10 CMA-ES final mean (results/tune/run1/final_params.json); paired +6.0 \u00b1 2.6 pp vs V2, +5.5 \u00b1 2.4 pp vs untuned Apex (2,400 matches, seed 21)",
+ "source": "E15b: E10 final config (models/final_config_v1.json) + table-adaptive risk attitude (train/tune_mu.py, results/e15/tune/final_model.json, floor 26.53). Paired vs v1 on new seeds 9601: held-out +4.4 +- 2.4, existing bots +3.2 +- 1.7, mixed +2.1 +- 1.7, series +0.8 +- 2.4 pp",
  "config": {
   "tournament": true,
   "sigma": 187.98,
@@ -10,7 +10,21 @@
   "adaptive_width": true,
   "reraise_situations": true,
   "use_eta": false,
-  "pushfold": false
+  "pushfold": false,
+  "adaptive_mu": true,
+  "mu_bounds": [
+   26.53,
+   150.0
+  ],
+  "mu_model": {
+   "intercept": 0.611,
+   "coef": {
+    "vpip": 189.083,
+    "pfr": -400.0,
+    "a_post": 107.988,
+    "a_pf": -269.642
+   }
+  }
  },
  "params": {
   "realization": {
