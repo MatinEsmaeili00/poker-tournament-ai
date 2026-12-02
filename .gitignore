@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# Official server code is downloaded at setup (no license file -> not redistributed)
+official/
+
+# Rust / C++ / CUDA build outputs
+target/
+build/
+*.so
+*.o
+*.a
+
+# Data, results and model files that are large or private
+data/raw/
+data/hf/
+data/opponents/
+results/raw/
+*.log
+.env
+*.pt
+*.ckpt
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
