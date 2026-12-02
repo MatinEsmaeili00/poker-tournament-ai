@@ -1,0 +1,28 @@
+[package]
+name = "apex_core"
+version = "0.1.0"
+edition = "2021"
+description = "Fast poker core: 7-card evaluator, range-weighted Monte Carlo, simulators"
+
+[lib]
+name = "apex_core"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+pyo3 = { version = "0.23", features = ["extension-module", "abi3-py310"], optional = true }
+numpy = { version = "0.23", optional = true }
+
+[features]
+default = ["python"]
+python = ["dep:pyo3", "dep:numpy"]
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "unwind"
+
+[[bin]]
+name = "bench_core"
+path = "src/bin/bench_core.rs"
+required-features = []
