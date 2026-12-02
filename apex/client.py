@@ -52,6 +52,7 @@ class Client:
         self.log_file = open(self.log_dir / f"{player_id}-{stamp}.jsonl", "a", buffering=1)
         self.last_turn = None
         self.pending = False
+        self.last_payload = None
         self.last_hand_saved = None
         self.stats = {"decisions": 0, "late": 0, "rejected": 0, "max_ms": 0.0}
 
@@ -108,28 +109,42 @@ class Client:
 
     async def _loop(self, ws):
         async for raw in ws:
+            # A bug while handling one message must never close the socket: leaving this
+            # loop exits `async with websockets.connect`, which disconnects us, and the server
+            # then deletes our seat and chips. So every message is handled in isolation.
             try:
-                message = json.loads(raw)
-            except Exception:
-                continue
-            kind = message.get("type")
-            self._record(kind, message.get("payload", message.get("message")))
-            if kind == "error":
-                text = str(message.get("message", ""))
-                log.info("server error: %s", text)
-                self.pending = False
-                if "Match already started" in text or "Table is full" in text:
-                    await asyncio.sleep(3.0)          # wait for the next lobby, then try again
-                    await self._join(ws)
-            elif kind == "action_result":
-                payload = message.get("payload") or {}
-                self.pending = False
-                if not payload.get("ok"):
-                    self.stats["rejected"] += 1
-                    log.warning("action rejected: %s", payload.get("error"))
-                    await self._send_safe(ws)
-            elif kind == "state":
-                await self._on_state(ws, message.get("payload") or {})
+                await self._handle(ws, raw)
+            except (websockets.exceptions.ConnectionClosed, asyncio.CancelledError):
+                raise
+            except Exception as error:
+                self.stats["handler_errors"] = self.stats.get("handler_errors", 0) + 1
+                log.exception("error while handling a message (connection kept): %r", error)
+
+    async def _handle(self, ws, raw):
+        try:
+            message = json.loads(raw)
+        except Exception:
+            return
+        if not isinstance(message, dict):
+            return
+        kind = message.get("type")
+        self._record(kind, message.get("payload", message.get("message")))
+        if kind == "error":
+            text = str(message.get("message", ""))
+            log.info("server error: %s", text)
+            self.pending = False
+            if "Match already started" in text or "Table is full" in text:
+                await asyncio.sleep(3.0)          # wait for the next lobby, then try again
+                await self._join(ws)
+        elif kind == "action_result":
+            payload = message.get("payload") or {}
+            self.pending = False
+            if not payload.get("ok"):
+                self.stats["rejected"] += 1
+                log.warning("action rejected: %s", payload.get("error"))
+                await self._send_safe(ws)
+        elif kind == "state":
+            await self._on_state(ws, message.get("payload") or {})
 
     async def _send_safe(self, ws):
         """After a rejection: check if free, otherwise fold (always legal)."""

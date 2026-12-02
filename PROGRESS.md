@@ -261,6 +261,11 @@ actual tournament field is what the pipeline is for.**
 - **CFR push/fold equilibrium lost** to exploitative EV (E6), as expected against weak bots.
 - **My η noise mixing hurt** against tight players (E7): mixing 20% uniform hands into a nit's range
   makes every marginal hand look good. Lesson: priors on noise must be small; learn it from showdowns.
+- **Client review found a seat-losing bug** (fixed before any live use): an exception while handling
+  one message (e.g. a malformed state) escaped the receive loop, which exits `async with connect()`
+  and closes the socket — on this server that deletes the seat and its chips. Each message is now
+  handled in isolation; `tests/test_client.py::test_poisoned_messages_never_close_the_socket`
+  sends five malformed messages and checks the same socket still plays.
 - **Guessed priors for rare situations are dangerous** (E8): a guessed 0.60 "continue when re-raised"
   made the bot 3-bet nits again (−9 pp). Rare situations never accumulate enough data inside a match,
   so their priors must come from data.

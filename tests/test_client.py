@@ -128,3 +128,22 @@ def test_reconnects_after_server_closes(tmp_path):
     received = asyncio.run(run_scenario(tmp_path, script))
     assert len(connections) >= 2
     assert sum(1 for r in received if r.get("type") == "join") >= 2
+
+
+def test_poisoned_messages_never_close_the_socket(tmp_path):
+    async def script(ws, received):
+        await ws.send(json.dumps([1, 2, 3]))                                   # not an object
+        await ws.send(json.dumps({"type": "state", "payload": {"current_turn": "me", "players": [{"id": "me"}]}}))
+        await ws.send(json.dumps({"type": "action_result", "payload": None}))
+        await ws.send(json.dumps({"type": "state", "payload": "garbage"}))
+        await ws.send(json.dumps(state()))                                     # a real turn afterwards
+        msg = await recv_action(ws, received)
+        assert msg["type"] == "action"
+        received.append({"done": True})
+    connections = []
+
+    async def counting(ws, received):
+        connections.append(1)
+        await script(ws, received)
+    asyncio.run(run_scenario(tmp_path, counting))
+    assert len(connections) == 1          # the same socket survived every bad message
