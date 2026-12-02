@@ -74,9 +74,11 @@ the correct technique; can it learn from Hugging Face?")
   best setting differs by table, +5.2 pp available on average, up to +23 pp
 - [x] E15: table-adaptive play: read the table from the opponent models → choose the risk attitude
   (learned from many opponent types), plus learning from our own results across matches →
-  round 1 +0.0 to +2.8 pp (n.s.), results memory ±0; floor fix (E15b) in validation
+  round 1 +0.0 to +2.8 pp (n.s.), results memory ±0; **E15b (floor at the fixed value): +2.1 to
+  +4.4 pp on new seeds, adopted**
 - [x] E16: Hugging Face bot-population data (`optimatechlabs/signed-poker-hands-10m`) as priors → **−3.3 pp, not used**
-- [ ] Held-out validation of the adaptive bot vs `apex_final` (paired), live test, docs
+- [x] Held-out validation of the adaptive bot vs the fixed-μ bot (paired, new seeds): E15b
+- [ ] Final validation vs V2/RangeEV/v1 (seeds 9001, as before), live test, docs
 
 ## Experiments and results
 
@@ -508,6 +510,26 @@ never the best on any TRAIN type. **E15b**: the same map with the floor raised t
 so it can only become *more* cautious than v1, at tables it reads as soft. Validated on new seeds
 (9601/9602), since round 1's seeds have now been looked at.
 
+### E15b — the same map with a floor at the fixed value (new seeds 9601/9602; adopted)
+
+`models/adaptive_config2.json` = round 1's map with μ ≥ 26.53. It plays exactly like v1 at tables it
+reads as tough, and more cautiously at tables it reads as soft. `results/e15/validation_round2.txt`:
+
+| field | adaptive (floor) | v1 (fixed μ) | paired diff | bust diff |
+|---|---|---|---|---|
+| held-out families | **54.2%** | 49.8% | **+4.4 ± 2.4** | −4.7 ± 2.4 |
+| existing bots | **49.7%** | 46.5% | **+3.2 ± 1.7** | −3.0 ± 1.7 |
+| mixed (19 types) | **49.5%** | 47.4% | **+2.1 ± 1.7** | −2.1 ± 1.6 |
+| 5-match series | 49.5% | 48.7% | +0.8 ± 2.4 | −1.2 ± 2.4 |
+
+5 copies of each type (200 matches each): mean 56.6% vs 54.7%. Calling station 80.0 → **96.5**,
+gen_passive (held out) 69.0 → **81.5**, v1 57.5 → **66.0**, mirror_tight 66.5 → 73.5; unchanged at
+every tough table (V2, RangeEV, maniac, LAG, chart, shove: identical play); small, non-significant
+losses at mirror_loose (−4), random_bot (−4), gen_tilt (−2.5). Same pattern as E10's utility: fewer
+chips (bb/100 down) and fewer busts, more wins. Latency unchanged (11 ms mean).
+**Adopted**: `models/final_config.json` (the E10 configuration is kept as `models/final_config_v1.json`,
+arena name `apex_v1`).
+
 ## Failures and lessons
 
 - **uint32 overflow in the first Apex build** (`np.where(cont, opp_scores, -1)`): every decision raised,
@@ -532,6 +554,11 @@ so it can only become *more* cautious than v1, at tables it reads as soft. Valid
   Hugging Face bot data (E16) also lost (−3.3 pp): those bots imitate humans.
 - **Exploitability bug** in the first CFR report (negative values): the big blind's best response
   omitted the small blind's fold payoff. Fixed; convergence verified.
+- **The first adaptive map lost where it was least needed** (E15 round 1): CMA-ES pushed μ to the
+  floor (10) at aggressive tables, below anything E14 had shown to help. Bounds are part of the model;
+  set them from the oracle data, not wide "just in case".
+- **The results memory did not help** (E15, +0.2 ± 2.2 pp): realized chips/hand is too noisy and
+  arrives later than the table read, which already contains the same information.
 - **I over-read the series result** (final validation): "largest advantage where models carry over"
   was a guess; the per-match learning curve (E13) shows no memory effect. Lesson: claim a mechanism only
   with the experiment that isolates it.

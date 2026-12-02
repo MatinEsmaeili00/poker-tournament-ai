@@ -105,6 +105,28 @@ stack) and lost 4 pp. With our skill drift μ_me (and each opponent's observed c
 it becomes risk-averse when we are the stronger player: μ_me = 40 trades chips for wins
 (+1.8 pp, E4b). μ_me and σ are tuned by training (§8).
 
+### 6b. The risk attitude adapts to the table (E14, E15)
+
+μ_me is the bot's expected edge at *this* table, and it decides how much risk is worth taking: a big
+edge means avoid all-in coin flips and win slowly; no edge means fight for every pot. E14 measured
+that the best μ ranges from 26.5 (V2, RangeEV, LAG and maniac tables) to 80–130 (calling stations,
+passive bots), worth up to +23 pp at a single table. So μ is computed from the **table read**,
+the average over the opponents still in the match of their learned style numbers (`apex/adaptive.py`):
+
+`μ = clip(0.6 + 189·VPIP − 400·PFR + 108·(bet when checked to) − 270·(raise unopened), 26.5, 150)`
+
+Loose-passive tables (high VPIP, few raises) give a high μ, so the bot plays cautiously. Raise-happy
+tables hit the floor, the E10 value. The coefficients were trained by CMA-ES on 24,000 matches against
+15 opponent types (half the tables homogeneous, half mixed; `train/tune_mu.py`), starting from a
+regression of the bot's chips/hand on the table read (`train/fit_mu.py`). Early in a match the
+style numbers sit at their priors, so μ starts near the floor and moves as the opponents act; with
+saved models, it starts the next match already informed. Validated on new seeds against the fixed-μ
+bot: held-out families +4.4 ± 2.4 pp, existing bots +3.2 ± 1.7, mixed +2.1 ± 1.7 (PROGRESS.md E15b).
+
+The client also keeps our own chips/hand per set of opponents across matches
+(`ResultsMemory`, `models/opponents-ID.results.json`). Blending it into μ (`results_hands`) was
+measured at +0.2 ± 2.2 pp, so it is off.
+
 ## 7. Never lose the seat (client)
 
 On this server a dropped connection deletes the player and its chips. The client: decision in
@@ -122,7 +144,7 @@ same matches (common random numbers) against the training population — 12 exis
 generated families, and copies of Apex (self-play) — on all 20 cores; the score is tournament
 win rate. Validation uses held-out families and new seeds only.
 
-### The trained configuration (`models/final_config.json`)
+### The trained configuration (`models/final_config.json`; the E10 version is `models/final_config_v1.json`)
 
 | parameter | hand-set | trained (E10) | meaning |
 |---|---|---|---|
@@ -132,6 +154,7 @@ win rate. Validation uses held-out families and new seeds only.
 | preflop all-in considered at ≤ | 25 bb | 26.9 bb | |
 | postflop all-in considered if stack ≤ | 1.5 × pot | **0.5 × pot** | almost never stack off postflop by choice |
 | utility σ / μ_me / opponent-drift | — | 188 / 26.5 / 0.08 | moderately risk-averse tournament utility |
+| μ_me from the table read (E15) | — | 26.5 … 150, §6b | cautious only at tables it reads as soft |
 
 Result: 49.6% win rate on the standard pool, **+6.0 ± 2.6 pp vs V2** (paired), and the tournament
 utility contributes +2.6 pp over chip EV with the same parameters while winning fewer chips.

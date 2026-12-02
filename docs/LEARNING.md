@@ -58,8 +58,20 @@ So the bot now learns its edge at each table from two sources (`apex/adaptive.py
    each set of opponents across matches (`models/opponents-YOUR-ID.results.json`) and blends that
    with the table read. A lost match is evidence that its edge there is smaller.
 
-Whether each source helps, and by how much, is measured in E15 (PROGRESS.md). Only what helps
-on held-out opponents is switched on in `models/final_config.json`.
+Measured on new seeds against the same bot with a fixed risk attitude (PROGRESS.md E15/E15b):
+
+| field | adaptive | fixed | paired difference |
+|---|---|---|---|
+| opponent families never used in training | 54.2% | 49.8% | **+4.4 ± 2.4 pp** |
+| the 12 existing bots | 49.7% | 46.5% | **+3.2 ± 1.7 pp** |
+| all 19 opponent types mixed | 49.5% | 47.4% | **+2.1 ± 1.7 pp** |
+| 5 calling stations | 96.5% | 80.0% | +16.5 |
+| 5 passive bots (never trained against) | 81.5% | 69.0% | +12.5 |
+
+The table read is switched on in `models/final_config.json`. The second source (our own results)
+was measured at +0.2 ± 2.2 pp, so it stays off: the table read already knows what the results
+would say, and it knows it sooner. The first version let μ drop below the fixed value at
+aggressive tables and lost there. E14 shows that never helps, so μ now has a floor at the fixed value.
 
 ## 3. It is trained against many types of opponents (E10, E15)
 
