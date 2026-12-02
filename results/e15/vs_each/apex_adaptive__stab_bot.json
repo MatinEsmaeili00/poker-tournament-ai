@@ -1,0 +1,72 @@
+{
+ "meta": {
+  "hero": "apex_adaptive",
+  "field": "stab_bot,stab_bot,stab_bot,stab_bot,stab_bot",
+  "pool": null,
+  "royale": null,
+  "matches": 200,
+  "series": 1,
+  "players": 6,
+  "seed": 9502,
+  "workers": 20,
+  "stack": 1000,
+  "small_blind": 10,
+  "big_blind": 20,
+  "max_hands": 100,
+  "timeout": 5.0,
+  "out": "results/e15/vs_each/apex_adaptive__stab_bot.json",
+  "label": "",
+  "record_stacks": false,
+  "record_dir": null,
+  "cfg": {
+   "starting_stack": 1000,
+   "small_blind": 10,
+   "big_blind": 20,
+   "max_hands": 100,
+   "timeout": 5.0,
+   "enforce_timeout": true,
+   "record_stacks": false
+  }
+ },
+ "elapsed_s": 19.680274724960327,
+ "summary": [
+  {
+   "strategy": "apex_adaptive (hero)",
+   "matches": 200,
+   "win_rate": 1.0,
+   "win_ci95": 1.3859292911256333e-07,
+   "mean_chips": 3045.175,
+   "bust_rate": 0.0,
+   "mean_rank": 1.0,
+   "bb_per_100": 102.25874999999999,
+   "decisions": 16706,
+   "lat_mean_ms": 20.20119531298658,
+   "lat_p50_ms": 19.344324246048927,
+   "lat_p99_ms": 46.46197520196438,
+   "lat_max_ms": 96.21723834425211,
+   "illegal": 0,
+   "timeouts": 0,
+   "errors": 0,
+   "problems": {}
+  },
+  {
+   "strategy": "stab_bot",
+   "matches": 1000,
+   "win_rate": 0.0,
+   "win_ci95": 6.198064213930024e-08,
+   "mean_chips": 590.965,
+   "bust_rate": 0.0,
+   "mean_rank": 4.0,
+   "bb_per_100": -20.45175,
+   "decisions": 97019,
+   "lat_mean_ms": 0.009841743670939603,
+   "lat_p50_ms": 0.0040959566831588745,
+   "lat_p99_ms": 0.02012774348258972,
+   "lat_max_ms": 10.273524560034275,
+   "illegal": 0,
+   "timeouts": 0,
+   "errors": 0,
+   "problems": {}
+  }
+ ]
+}

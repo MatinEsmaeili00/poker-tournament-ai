@@ -1,0 +1,72 @@
+{
+ "meta": {
+  "hero": "apex_v1",
+  "field": "gen_eq1,gen_eq1,gen_eq1,gen_eq1,gen_eq1",
+  "pool": null,
+  "royale": null,
+  "matches": 200,
+  "series": 1,
+  "players": 6,
+  "seed": 9502,
+  "workers": 20,
+  "stack": 1000,
+  "small_blind": 10,
+  "big_blind": 20,
+  "max_hands": 100,
+  "timeout": 5.0,
+  "out": "results/e15/vs_each/apex_v1__gen_eq1.json",
+  "label": "",
+  "record_stacks": false,
+  "record_dir": null,
+  "cfg": {
+   "starting_stack": 1000,
+   "small_blind": 10,
+   "big_blind": 20,
+   "max_hands": 100,
+   "timeout": 5.0,
+   "enforce_timeout": true,
+   "record_stacks": false
+  }
+ },
+ "elapsed_s": 11.952077388763428,
+ "summary": [
+  {
+   "strategy": "apex_v1 (hero)",
+   "matches": 200,
+   "win_rate": 0.515,
+   "win_ci95": 0.0692652741278052,
+   "mean_chips": 2952.345,
+   "bust_rate": 0.485,
+   "mean_rank": 2.455,
+   "bb_per_100": 306.7313432835821,
+   "decisions": 19043,
+   "lat_mean_ms": 10.677012773166604,
+   "lat_p50_ms": 8.779369294643402,
+   "lat_p99_ms": 21.415951661765575,
+   "lat_max_ms": 86.61817573010921,
+   "illegal": 0,
+   "timeouts": 0,
+   "errors": 0,
+   "problems": {}
+  },
+  {
+   "strategy": "gen_eq1",
+   "matches": 1000,
+   "win_rate": 0.097,
+   "win_ci95": 0.018343652460728752,
+   "mean_chips": 609.531,
+   "bust_rate": 0.881,
+   "mean_rank": 3.709,
+   "bb_per_100": -223.79011921137092,
+   "decisions": 28478,
+   "lat_mean_ms": 0.04699994325329099,
+   "lat_p50_ms": 0.03782380372285843,
+   "lat_p99_ms": 0.08180830627679825,
+   "lat_max_ms": 16.048607416450977,
+   "illegal": 0,
+   "timeouts": 0,
+   "errors": 0,
+   "problems": {}
+  }
+ ]
+}

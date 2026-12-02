@@ -46,3 +46,5 @@ results/e16/*.matches.json
 models/opponents*.json
 results/e15/validation/*.matches.json
 results/e15/vs_each/*.matches.json
+results/e15/validation2/*.matches.json
+results/e15/vs_each2/*.matches.json

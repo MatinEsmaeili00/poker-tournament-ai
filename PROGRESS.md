@@ -72,8 +72,9 @@ the correct technique; can it learn from Hugging Face?")
   curve); corrects the earlier reading of the series field
 - [x] E14: oracle — the best risk attitude per opponent type (19 types × 6 settings × 200 matches):
   best setting differs by table, +5.2 pp available on average, up to +23 pp
-- [ ] E15: table-adaptive play: read the table from the opponent models → choose the risk attitude
-  (learned from many opponent types), plus learning from our own results across matches
+- [x] E15: table-adaptive play: read the table from the opponent models → choose the risk attitude
+  (learned from many opponent types), plus learning from our own results across matches →
+  round 1 +0.0 to +2.8 pp (n.s.), results memory ±0; floor fix (E15b) in validation
 - [x] E16: Hugging Face bot-population data (`optimatechlabs/signed-poker-hands-10m`) as priors → **−3.3 pp, not used**
 - [ ] Held-out validation of the adaptive bot vs `apex_final` (paired), live test, docs
 
@@ -472,6 +473,40 @@ but no dataset on Hugging Face describes bots like the ones in this tournament, 
 built from one made the bot worse. What it learns from instead is the opponents themselves —
 during the match (E3–E8), from recorded logs of real opponents (E5), and from training against
 many opponent types (E10, E15).**
+
+### E15 — learning the risk attitude from the table read (trained on many opponent types)
+
+**Table read** (`apex/adaptive.py`): the average of the opponents' learned style numbers — VPIP, PFR,
+P(continue vs a postflop bet), P(continue vs a preflop raise), bet frequency when checked to, raise
+frequency unopened. **Data**: the final bot vs 5 copies of each TRAIN type and a mixed TRAIN pool,
+5,400 matches (seed 1501/1502), end-of-match table read + chips/hand. A linear model
+(`train/fit_mu.py`, held-out families excluded) reproduces the chips/hand of every type (calling
+station: 99 realized vs 84 predicted; V2 −7 vs −2; nit 10 vs 14; mixed pool 18 vs 20). Starting
+point: μ = 20 + 1.2 × predicted chips/hand (the E14 relation between best μ and edge).
+
+**Training** (`train/tune_mu.py`): CMA-ES over intercept + 4 coefficients (VPIP, PFR, bet when checked
+to, raise unopened), 8 generations × (8 candidates + incumbent + fixed-μ reference) × 300 matches =
+24,000 matches, half homogeneous / half mixed tables of the 15 TRAIN types, new seeds each
+generation. Incumbent minus fixed μ per generation: +1.2, +9.0, +2.7, +2.7, +3.0, −0.3, +2.0, −0.3 pp.
+Result: μ = 0.6 + 189·VPIP − 400·PFR + 108·bet-when-checked-to − 270·raise-unopened, clipped to [10, 150]:
+loose-passive tables → cautious (μ up to 150), raise-happy tables → μ 10.
+
+**Validation round 1** (rule fixed in advance; new seeds 9501/9502; `results/e15/validation_round1.txt`):
+
+| field | adaptive | v1 (fixed μ) | paired diff |
+|---|---|---|---|
+| held-out families | 51.6% | 49.1% | +2.5 ± 2.8 |
+| existing bots | 50.2% | 50.2% | −0.1 ± 3.0 |
+| mixed | 46.6% | 46.6% | +0.0 ± 3.0 |
+| 5-match series | 49.6% | 46.8% | +2.8 ± 3.5 |
+| 5 copies of each of 19 types (mean) | 56.3% | 55.5% | big gains: calling station 78.0 → **94.5**, gen_passive 72.0 → **86.0**, mirror_tight 66.0 → 75.5; losses: random_bot 48.0 → 39.0, rangeev 22.0 → 15.5, gen_shove 43.5 → 38.5 |
+| results memory on top (series) | 49.6% | — | +0.2 ± 2.2 vs adaptive alone: **no effect**, stays off |
+
+Not significant overall. Diagnosis from the μ the bot actually used (`mu_end`): it drops to the floor
+μ = 10 at every raise-happy table (random, RangeEV, maniac, shove, V2), but in E14 μ < 26.5 was
+never the best on any TRAIN type. **E15b**: the same map with the floor raised to 26.5 (the v1 value),
+so it can only become *more* cautious than v1, at tables it reads as soft. Validated on new seeds
+(9601/9602), since round 1's seeds have now been looked at.
 
 ## Failures and lessons
 

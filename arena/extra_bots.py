@@ -74,6 +74,7 @@ EXTRA = {
     "apex_final": _final,                              # models/final_config.json (= the live bot)
     "apex_v1": _from_file("models/final_config_v1.json", "apex_v1"),            # E10 config (fixed mu)
     "apex_adaptive": _from_file("models/adaptive_config.json", "apex_adaptive"),  # E15 candidate
+    "apex_adaptive2": _from_file("models/adaptive_config2.json", "apex_adaptive2"),  # E15b: mu floor 26.5
     "apex_adaptive_mem": _from_file("models/adaptive_config.json", "apex_adaptive_mem", results_hands=300.0),
     "apex": apex_variant("apex"),                      # current defaults (= best known)
     "apex_v0": apex_variant("apex_v0", **_V0),         # E3 "apex"

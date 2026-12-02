@@ -1,0 +1,49 @@
+heldout  apex_v1        win  49.1% ± 2.8  chips   2638  bust  51%  bb/100  +169.3  ms 11.1/24/75  illegal 0  timeouts 0  errors 0
+heldout  apex_adaptive  win  51.6% ± 2.8  chips   2539  bust  48%  bb/100  +134.4  ms 11.2/27/68  illegal 0  timeouts 0  errors 0
+legacy   apex_v1        win  50.2% ± 2.8  chips   2450  bust  49%  bb/100  +112.2  ms 12.0/30/151  illegal 0  timeouts 0  errors 0
+legacy   apex_adaptive  win  50.2% ± 2.8  chips   2413  bust  49%  bb/100  +114.5  ms 11.7/27/73  illegal 0  timeouts 0  errors 0
+mixed    apex_v1        win  46.6% ± 2.8  chips   2225  bust  52%  bb/100   +99.6  ms 11.7/28/77  illegal 0  timeouts 0  errors 0
+mixed    apex_adaptive  win  46.6% ± 2.8  chips   2220  bust  52%  bb/100  +101.6  ms 11.6/26/73  illegal 0  timeouts 0  errors 0
+series   apex_v1        win  46.8% ± 2.8  chips   2254  bust  52%  bb/100   +98.5  ms 11.7/26/89  illegal 0  timeouts 0  errors 0
+series   apex_adaptive  win  49.6% ± 2.8  chips   2367  bust  50%  bb/100  +109.7  ms 11.3/26/82  illegal 0  timeouts 0  errors 0
+| field | hero | win rate | mean chips | bust | bb/100 | latency ms mean/p99/max | illegal | timeouts | errors |
+|---|---|---|---|---|---|---|---|---|---|
+| heldout | apex_v1 | 49.1% ± 2.8 | 2638 | 51% | +169.3 | 11.1/24/75 | 0 | 0 | 0 |
+| heldout | apex_adaptive | 51.6% ± 2.8 | 2539 | 48% | +134.4 | 11.2/27/68 | 0 | 0 | 0 |
+| legacy | apex_v1 | 50.2% ± 2.8 | 2450 | 49% | +112.2 | 12.0/30/151 | 0 | 0 | 0 |
+| legacy | apex_adaptive | 50.2% ± 2.8 | 2413 | 49% | +114.5 | 11.7/27/73 | 0 | 0 | 0 |
+| mixed | apex_v1 | 46.6% ± 2.8 | 2225 | 52% | +99.6 | 11.7/28/77 | 0 | 0 | 0 |
+| mixed | apex_adaptive | 46.6% ± 2.8 | 2220 | 52% | +101.6 | 11.6/26/73 | 0 | 0 | 0 |
+| series | apex_v1 | 46.8% ± 2.8 | 2254 | 52% | +98.5 | 11.7/26/89 | 0 | 0 | 0 |
+| series | apex_adaptive | 49.6% ± 2.8 | 2367 | 50% | +109.7 | 11.3/26/82 | 0 | 0 | 0 |
+| field | apex_adaptive vs | win rate | paired diff (pp) | bust diff (pp) | chips diff |
+|---|---|---|---|---|---|
+| heldout | apex_v1 | 51.6% vs 49.1% | **+2.5 ± 2.8** | -3.0 ± 2.8 | -99 ± 143 |
+| legacy | apex_v1 | 50.2% vs 50.2% | **-0.1 ± 3.0** | +0.0 ± 3.0 | -36 ± 148 |
+| mixed | apex_v1 | 46.6% vs 46.6% | **+0.0 ± 3.0** | -0.2 ± 3.0 | -5 ± 149 |
+| series | apex_adaptive_mem | 49.6% vs 49.4% | **+0.2 ± 2.2** | -0.4 ± 2.1 | -5 ± 106 |
+| series | apex_v1 | 49.6% vs 46.8% | **+2.8 ± 3.5** | -2.2 ± 3.5 | +113 ± 171 |
+| opponents (x5) | apex_v1 win / bb100 / bust | apex_adaptive win / bb100 / bust |
+|---|---|---|
+| calling_station | 78.0% ±6 / +546 / 22% | 94.5% ±3 / +122 / 4% |
+| fold_bot | 100.0% ±0 / +102 / 0% | 100.0% ±0 / +102 / 0% |
+| maniac | 21.5% ±6 / -10 / 78% | 24.0% ±6 / +70 / 76% |
+| mirror | 63.5% ±7 / +224 / 36% | 68.5% ±6 / +166 / 32% |
+| mirror_loose | 64.5% ±7 / +314 / 36% | 59.0% ±7 / +216 / 41% |
+| mirror_tight | 66.0% ±7 / +189 / 34% | 75.5% ±6 / +143 / 22% |
+| nit | 68.5% ±6 / +55 / 14% | 66.0% ±7 / +52 / 20% |
+| random_bot | 48.0% ±7 / +149 / 52% | 39.0% ±7 / +148 / 61% |
+| stab_bot | 100.0% ±0 / +102 / 0% | 100.0% ±0 / +102 / 0% |
+| v1 | 65.5% ±7 / +237 / 34% | 63.0% ±7 / +164 / 36% |
+| v2 | 14.0% ±5 / -31 / 84% | 14.0% ±5 / -33 / 83% |
+| rangeev | 22.0% ±6 / +17 / 78% | 15.5% ±5 / -18 / 84% |
+| gen_eq | 53.0% ±7 / +206 / 46% | 56.0% ±7 / +135 / 44% |
+| gen_chart | 40.0% ±7 / +30 / 55% | 40.0% ±7 / +33 / 58% |
+| gen_shove | 43.5% ±7 / +29 / 55% | 38.5% ±7 / +35 / 61% |
+| gen_lag | 28.5% ±6 / +26 / 71% | 26.5% ±6 / +32 / 74% |
+| gen_passive | 72.0% ±6 / +261 / 28% | 86.0% ±5 / +152 / 14% |
+| gen_eq1 | 51.5% ±7 / +307 / 48% | 53.5% ±7 / +138 / 46% |
+| gen_tilt | 54.0% ±7 / +180 / 46% | 49.5% ±7 / +134 / 50% |
+| **mean** | **55.5%** | **56.3%** |
+
+[exited with code 0]
