@@ -1,0 +1,1 @@
+results/e16/hf_bots.matches.json vs results/e16/apex_final.matches.json (n=2400): win 49.5% -> 46.1% (diff -3.3 ± 2.1 pp), chips -152 ± 103, bust +4.0 ± 2.1 pp

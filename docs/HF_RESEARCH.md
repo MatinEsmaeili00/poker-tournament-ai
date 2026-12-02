@@ -40,7 +40,18 @@ the [IRC Poker Database](http://poker.cs.ualberta.ca/irc_poker_database.html) (~
 
 No Deep CFR / Pluribus-style 6-max NLHE checkpoint exists on HF.
 
-## Decision
+## Results (PROGRESS.md E9, E16)
+
+| prior source | win rate vs default priors (2,400 paired matches) |
+|---|---|
+| Pluribus + pros, `takara-ai/poker_hands` | **−7.8 ± 2.3 pp** |
+| bot table, `optimatechlabs/signed-poker-hands-10m` | **−3.3 ± 2.1 pp** |
+| our own recorded bot matches (E5, E8) | ±0 (E5), and the fitted re-raise priors were essential in E8 |
+
+Both Hugging Face populations fold to bets about half the time; tournament student bots continue
+about 90% of the time. Priors from them make Apex bluff into players who call. Not used.
+
+## Decision (initial, before the experiments)
 
 1. Download `takara-ai/poker_hands` (6-max NLHE subset + Pluribus) → fit population priors for the
    Bayesian opponent model; test against the hand-set priors on held-out opponents.

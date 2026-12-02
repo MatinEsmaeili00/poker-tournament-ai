@@ -74,7 +74,7 @@ the correct technique; can it learn from Hugging Face?")
   best setting differs by table, +5.2 pp available on average, up to +23 pp
 - [ ] E15: table-adaptive play: read the table from the opponent models → choose the risk attitude
   (learned from many opponent types), plus learning from our own results across matches
-- [ ] E16: Hugging Face bot-population data (`optimatechlabs/signed-poker-hands-10m`) as priors
+- [x] E16: Hugging Face bot-population data (`optimatechlabs/signed-poker-hands-10m`) as priors → **−3.3 pp, not used**
 - [ ] Held-out validation of the adaptive bot vs `apex_final` (paired), live test, docs
 
 ## Experiments and results
@@ -449,6 +449,30 @@ mean oracle gain over the fixed mu: +5.2 pp
   Choosing per table would gain **+5.2 pp on average** (oracle). → E15: learn to choose μ from the
   table read.
 
+### E16 — Hugging Face again, with BOT data instead of human data
+
+`optimatechlabs/signed-poker-hands-10m` (CC-BY-4.0, "OptimaTech Labs and Appently, Signed Poker Hands
+10M (2026)") is the closest thing on Hugging Face to a bot field: five bots at one table, every hole
+card and action. `train/hf_bots.py` converts its hands (format verified: chips balance in 100% of
+hands) into the same replay as E9; 200,000 hands → `models/priors_hf_bots.json`.
+
+| statistic | student-bot pool (E8) | **HF bot table** | Pluribus (E9) | HandHQ humans (E9) |
+|---|---|---|---|---|
+| continue vs postflop bet @ pot odds 0.33 | **0.89** | 0.47 | 0.41 | 0.37 |
+| continue when raised after betting (post) | **0.99** | 0.42 | 0.43 | 0.55 |
+| re-raise when re-raised postflop | **0.78** | 0.00 | 0.06 | 0.13 |
+| continue vs preflop raise @ 0.33 | 0.37 | 0.32 | 0.24 | 0.25 |
+| c-bet frequency | 0.13 | 0.47 | 0.33 | 0.37 |
+
+These bots were built to imitate human "characters", and they fold like humans. Arena, final bot,
+standard pool, 2,400 paired matches (seed 21): default priors **49.5%**, HF bot priors **46.1%
+(−3.3 ± 2.1 pp)**, more busts (+4.0 pp). Less harmful than human priors (−7.8 pp) but still harmful.
+**Answer to "can it learn from Hugging Face?": it can read the data (two converters, licenses OK),
+but no dataset on Hugging Face describes bots like the ones in this tournament, and every prior
+built from one made the bot worse. What it learns from instead is the opponents themselves —
+during the match (E3–E8), from recorded logs of real opponents (E5), and from training against
+many opponent types (E10, E15).**
+
 ## Failures and lessons
 
 - **uint32 overflow in the first Apex build** (`np.where(cont, opp_scores, -1)`): every decision raised,
@@ -470,6 +494,7 @@ mean oracle gain over the fixed mu: +5.2 pp
   made the bot 3-bet nits again (−9 pp). Rare situations never accumulate enough data inside a match,
   so their priors must come from data.
 - **Human data (HF) as priors: −7.8 pp** (E9): the population matters more than the data volume.
+  Hugging Face bot data (E16) also lost (−3.3 pp): those bots imitate humans.
 - **Exploitability bug** in the first CFR report (negative values): the big blind's best response
   omitted the small blind's fold payoff. Fixed; convergence verified.
 - **I over-read the series result** (final validation): "largest advantage where models carry over"
