@@ -51,8 +51,8 @@ the most chips) on the official `binaya07/ai-poker-server`, without modifying th
 - [x] Recorded match data loader (format documented) + opponent prior fitting (`train/replay.py`, `train/fit_priors.py`; E5)
 - [x] Hugging Face data experiment (E9): human/Pluribus priors **hurt (−7.8 pp)**; not used
 - [x] New opponent generator (parametric families) with a held-out test set (`arena/genbots.py`: 3 train, 4 test families)
-- [ ] Parallel self-play / tournament training of bot parameters (E10, CMA-ES running)
-- [ ] More computation? 500 vs 2,000 vs 8,000 samples (E11)
+- [x] Parallel self-play / tournament training of bot parameters (E10: CMA-ES, 26,400 matches)
+- [x] More computation? 500 vs 2,000 vs 8,000 samples (E11: no difference)
 - [ ] Final evaluation: unseen opponents, many seeds, confidence intervals
 
 ### Phase 6 — release
@@ -252,6 +252,42 @@ priors **36.3% vs 44.1% (−7.8 ± 2.3 pp)**; with priors fitted on the bot popu
 **Conclusion: Hugging Face data can be used (license OK, pipeline works), but it describes a
 different population and makes the bot bluff into callers. It is not used. Recorded data from the
 actual tournament field is what the pipeline is for.**
+
+### E10 — CMA-ES tournament training (parallel, self-play)
+
+`train/tune.py`: 10 parameters (realization pre/flop/turn, position bonus, raise margin, preflop
+all-in depth, postflop all-in stack/pot, utility σ, μ_me, opponent-drift weight), tournament utility
+on, popsize 10 + the CMA mean as incumbent, 400 matches per candidate per generation (4,400 matches/
+generation on 20 cores, ~8 min), training population = 12 existing bots + 3 TRAIN families (×2) +
+30% of lineups with a copy of Apex (self-play), new seeds every generation, common random numbers
+inside a generation. 6 generations, 26,400 matches, 49 minutes.
+
+| gen | best | mean | incumbent | r_pre | r_flop | r_turn | margin | pre all-in bb | post all-in ×pot | μ_me | opp-drift |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | .385 | .332 | .378 | .90 | .93 | .96 | .020 | 25.0 | 1.50 | 20 | 1.00 |
+| 1 | .380 | .324 | .355 | 1.00 | .88 | .98 | .020 | 24.0 | 1.70 | 31 | 0.79 |
+| 2 | .410 | .356 | .360 | .95 | .88 | .96 | .038 | 20.7 | 1.14 | 45 | 0.72 |
+| 3 | .410 | .356 | .388 | .92 | .88 | .95 | .045 | 16.5 | 0.50 | 36 | 0.50 |
+| 4 | .436 | .423 | .445 | .82 | .83 | .93 | — | — | — | — | — |
+| 5 | .485 | .442 | .472 | .79 | .83 | .89 | .052 | 19.0 | 0.50 | 32 | 0.20 |
+| final mean | | | | **.77** | **.78** | **.84** | **.049** | 26.9 | **0.50** | 27 | 0.08 |
+
+(Scores are not comparable across generations — new seeds each time.) The direction is consistent:
+value equity more conservatively (the tuner rediscovered V2-like realization factors 0.77–0.84),
+raise only with a clear edge, do not stack off postflop unless the stack is ≤ half the pot,
+moderate risk aversion. Paired verdict on the standard pool: see E10 evaluation below.
+
+### E11 — does more computation help? (2,400 paired matches each)
+
+| samples / decision | win rate | paired diff vs 2,000 | bb/100 | ms mean/p99/max |
+|---|---|---|---|---|
+| 500 | 44.7% | +0.5 ± 1.9 | +157.5 | 0.5/2/13 |
+| 2,000 (default) | 44.1% | — | +156.0 | 1.1/4/19 |
+| 8,000 | 44.4% | +0.3 ± 1.7 | +157.4 | 7.1/71/145 |
+
+**No.** The decision quality is limited by the opponent model, not by Monte Carlo noise. This is
+why the GPU (0.14 ms per 100k samples, E2) is not used in the live bot: it would add a CUDA
+dependency for zero measured gain. The GPU is used where bulk compute matters (E6 equity matrix).
 
 ## Failures and lessons
 
