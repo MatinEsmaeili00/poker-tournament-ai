@@ -71,6 +71,8 @@ EXTRA = {
     "apex_hf_pluribus": apex_variant("apex_hf_pluribus", priors_path="models/priors_hf_pluribus.json"),
     "apex_hf_handhq": apex_variant("apex_hf_handhq", priors_path="models/priors_hf_handhq.json"),
     "apex_botpriors": apex_variant("apex_botpriors", priors_path="models/priors_e8.json"),
+    "apex_s500": apex_variant("apex_s500", samples=500),
+    "apex_s8000": apex_variant("apex_s8000", samples=8000),
     "apex_mu40": apex_variant("apex_mu40", tournament=True, mu_me=40.0, opp_drift_weight=0.5),
     "apex_mu80": apex_variant("apex_mu80", tournament=True, mu_me=80.0, opp_drift_weight=1.0),
     "apex_abs": apex_variant("apex_abs", reraise_situations=False, pf_absolute=True, adaptive_width=False, use_eta=True,

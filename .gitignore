@@ -33,3 +33,8 @@ results/raw/
 
 # generated binary tables
 models/*.f32
+
+# per-match raw files of large sweeps (summaries are committed; rerun with the same seeds to reproduce)
+results/vs_each/*.matches.json
+results/validation/*.matches.json
+results/diag/*.matches.json
