@@ -40,15 +40,19 @@ the most chips) on the official `binaya07/ai-poker-server`, without modifying th
 - [x] Action tracker + Bayesian opponent model (from RangeEV/V2) on the fast core (E3)
 - [x] Fix the nit leak: absolute preflop semantics + adaptive range cut (E7)
 - [x] Re-raised situations with data-fitted priors (E8)
-- [ ] Tournament-aware utility (match stage, chip position) instead of raw chip EV (E4/E4b: needs drift; tuning)
-- [ ] Simulation-based search (rollouts with opponent models) vs one-step EV — keep only if it wins
+- [x] Tournament-aware utility with skill + opponent drift (E4/E4b/E8: +43 pp vs calling stations, ±0 on the pool)
+- [ ] Endgame-only utility (last 15/30 hands) vs always vs never (E12)
+- [ ] Simulation-based search (rollouts with opponent models) vs one-step EV — not built; see RESEARCH_NOTES §3
+- [x] Client hardening: per-message error isolation (seat-loss bug found in review), 6 fault-injection tests
+- [x] Large tables: core accepts up to 22 opponents (server allows 20 players)
 - [x] Short-stack push/fold equilibrium via CFR+ on a GPU equity matrix (E6: **rejected**, −2.9 pp)
 
 ### Phase 5 — learning and training
 - [x] Recorded match data loader (format documented) + opponent prior fitting (`train/replay.py`, `train/fit_priors.py`; E5)
 - [x] Hugging Face data experiment (E9): human/Pluribus priors **hurt (−7.8 pp)**; not used
 - [x] New opponent generator (parametric families) with a held-out test set (`arena/genbots.py`: 3 train, 4 test families)
-- [ ] Parallel self-play / tournament training of bot parameters
+- [ ] Parallel self-play / tournament training of bot parameters (E10, CMA-ES running)
+- [ ] More computation? 500 vs 2,000 vs 8,000 samples (E11)
 - [ ] Final evaluation: unseen opponents, many seeds, confidence intervals
 
 ### Phase 6 — release
