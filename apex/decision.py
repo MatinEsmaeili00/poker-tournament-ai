@@ -37,6 +37,7 @@ class Opp:
     can_act: bool
     u: np.ndarray          # percentile of every combo inside this opponent's range
     model: object
+    reraised: bool = False # already bet/raised this street: responds as "re-raised" (E8)
 
 
 @dataclass
@@ -152,7 +153,10 @@ def evaluate(table, me, opps, my_scores, opp_scores, opp_combos, in_position, ca
                 if o.can_act and o.bet < target:
                     call_amount = min(target - o.bet, o.stack)
                     price = call_amount / (pot_after + call_amount)
-                    situation = "pf_raised" if preflop else "post"
+                    if o.reraised:
+                        situation = "pf_reraised" if preflop else "post_reraised"
+                    else:
+                        situation = "pf_raised" if preflop else "post"
                     th[i] = 1.0 - o.model.continue_probability(situation, price)
                     adds[i] = call_amount
                     caps[i] = o.bet + call_amount

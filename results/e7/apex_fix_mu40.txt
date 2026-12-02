@@ -1,0 +1,34 @@
+  240/2400 jobs, 34s
+  480/2400 jobs, 71s
+  720/2400 jobs, 109s
+  960/2400 jobs, 148s
+  1200/2400 jobs, 185s
+  1440/2400 jobs, 221s
+  1680/2400 jobs, 258s
+  1920/2400 jobs, 292s
+  2160/2400 jobs, 330s
+  2400/2400 jobs, 367s
+
+E7 hero=apex_fix_mu40 2400 matches, 192368 hands, 367s on 20 workers
+| strategy         | matches |        win rate |  chips |  bust | rank |  bb/100 |     ms mean/p99/max | illegal | timeout | errors |
+|------------------|---------|-----------------|--------|-------|------|---------|---------------------|---------|---------|--------|
+| apex_fix_mu40 (hero) |    2400 |   43.5% ±  2.0% |   2192 |   56% | 2.88 |  +105.5 |          11.1/26/76 |       0 |       0 |      0 |
+| v2               |     998 |   38.6% ±  3.0% |   2311 |   55% | 2.93 |  +129.2 |          15.7/41/90 |       0 |       0 |      0 |
+| rangeev          |     962 |   22.2% ±  2.6% |   1355 |   75% | 3.53 |   +55.1 |           3.2/10/29 |       0 |       0 |      0 |
+| nit              |     995 |   16.3% ±  2.3% |   1309 |   36% | 2.77 |   +20.4 |           8.1/18/65 |       8 |       0 |      0 |
+| maniac           |    1042 |   11.4% ±  1.9% |    725 |   85% | 3.90 |   -81.2 |             0.0/0/3 |     547 |       0 |      0 |
+| mirror_tight     |     959 |   11.1% ±  2.0% |    695 |   80% | 3.84 |   -39.6 |           7.3/17/56 |       1 |       0 |      0 |
+| v1               |    1030 |   10.6% ±  1.9% |    624 |   86% | 3.94 |   -62.8 |          12.0/28/91 |       4 |       0 |      0 |
+| mirror_loose     |    1012 |   10.4% ±  1.9% |    596 |   88% | 3.97 |   -85.7 |           7.5/18/52 |       7 |       0 |      0 |
+| mirror           |    1009 |    8.9% ±  1.8% |    528 |   88% | 4.03 |   -81.3 |           7.5/18/51 |       1 |       0 |      0 |
+| random_bot       |     998 |    5.0% ±  1.4% |    340 |   91% | 4.12 |  -180.6 |            0.0/0/10 |     547 |       0 |      0 |
+| calling_station  |     988 |    1.4% ±  0.7% |     81 |   98% | 4.29 |  -536.4 |            0.0/0/10 |       0 |       0 |      0 |
+| stab_bot         |    1000 |    0.3% ±  0.3% |    331 |   31% | 3.21 |   -37.8 |             0.0/0/7 |       0 |       0 |      0 |
+| fold_bot         |    1007 |    0.0% ±  0.0% |    276 |   16% | 2.94 |   -37.1 |             0.0/0/7 |       0 |       0 |      0 |
+  nit: illegal raise: A short all-in did not reopen raising x8
+  maniac: illegal raise: Raise target must exceed the current bet x547
+  mirror_tight: illegal raise: A short all-in did not reopen raising x1
+  v1: illegal raise: A short all-in did not reopen raising x4
+  mirror_loose: illegal raise: A short all-in did not reopen raising x7
+  mirror: illegal raise: A short all-in did not reopen raising x1
+  random_bot: illegal raise: Raise target must exceed the current bet x542; illegal raise: A short all-in did not reopen raising x5

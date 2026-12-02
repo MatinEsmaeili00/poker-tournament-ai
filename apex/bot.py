@@ -29,7 +29,7 @@ from .tracker import Tracker, percentiles
 class Config:
     samples: int = 2000              # Monte Carlo showdowns per decision
     threads: int = 1
-    use_eta: bool = True             # mix learned noise into ranges
+    use_eta: bool = False            # mix learned noise into ranges (E7: hurts vs tight players)
     learn_showdowns: bool = True
     adaptive: bool = True
     narrow: bool = True
@@ -37,11 +37,12 @@ class Config:
     sigma: float = 200.0             # utility volatility, fit by train/fit_utility.py (E4)
     mu_me: float = 0.0               # our expected chips/hand (skill drift) in the utility
     opp_drift_weight: float = 0.0    # weight of opponents' observed chips/hand in the utility
-    params: Params = field(default_factory=Params)
+    params: Params = field(default_factory=lambda: Params(preflop_allin_max_bb=25, allin_spr_max=1.5))  # E4
     priors: dict | None = None
     budget_s: float = 2.0            # soft deadline for one decision
-    pf_absolute: bool = False        # preflop: frequencies act on absolute hand strength (E7)
-    adaptive_width: bool = False     # range cut softness scales with the kept fraction (E7)
+    pf_absolute: bool = True         # preflop: frequencies act on absolute hand strength (E7)
+    adaptive_width: bool = True      # range cut softness scales with the kept fraction (E7)
+    reraise_situations: bool = True  # separate continue model for players who already bet this street (E8)
     pushfold: bool = False           # heads-up short-stack push/fold equilibrium (models/pushfold.json)
     pushfold_max_bb: float = 12.0
 
@@ -169,11 +170,13 @@ class ApexBot:
                 eta = model.eta
                 w = (1 - eta) * w / w.sum() + eta * live / live.sum()
             w = w.astype(np.float32)
-            if self.cfg.pf_absolute and table.phase == "PREFLOP":
+            reraised = self.cfg.reraise_situations and hand is not None and \
+                pid in hand.street_raisers.get(table.phase, ())
+            if self.cfg.pf_absolute and table.phase == "PREFLOP" and not reraised:
                 u = PREFLOP_PERCENTILE          # continue thresholds on absolute strength
             else:
                 u = percentiles(w, table.board)
-            opps.append(Opp(pid, seat.bet, seat.stack, seat.can_act, u, model))
+            opps.append(Opp(pid, seat.bet, seat.stack, seat.can_act, u, model, reraised))
             weights.append(w)
         return opps, (np.stack(weights) if weights else None)
 

@@ -33,11 +33,19 @@ AGGRESSION_PRIORS = {
     "pf_raised": (0.08, 8.0),
     "post_open": (0.35, 8.0),
     "post_facing": (0.10, 8.0),
+    # facing a raise after having bet/raised on this street (re-raise = 4-bet / re-raise);
+    # fitted on 1,000 recorded matches (E8, models/priors_e8.json)
+    "pf_reraised": (0.57, 3.0),
+    "post_reraised": (0.78, 7.0),
 }
 CONTINUE_PRIORS = {
     "pf_open": (0.40, 0.30),
     "pf_raised": (0.38, 0.35),
     "post": (0.30, 0.55),
+    # a player who already bet/raised this street almost always continues when raised:
+    # fitted on 1,000 recorded matches (E8): 0.94 preflop, 0.99 postflop at price 0.33
+    "pf_reraised": (0.33, 0.94),
+    "post_reraised": (0.33, 0.98),
 }
 
 ETA_GRID = np.array([0.02, 0.08, 0.15, 0.25, 0.4, 0.6, 0.85], dtype=np.float64)
@@ -187,9 +195,13 @@ class OpponentModel:
     def from_dict(cls, d, adaptive=True):
         m = cls(d["player_id"], adaptive=adaptive)
         for k, (prior, strength, hits, trials) in d["aggression"].items():
+            if k not in m.aggression:
+                continue
             f = m.aggression[k]
             f.prior_mean, f.strength, f.hits, f.trials = prior, strength, hits, trials
         for k, (alpha_prior, obs) in d["continue"].items():
+            if k not in m.continuing:
+                continue
             c = m.continuing[k]
             c.alpha_prior = alpha_prior
             c.alpha = alpha_prior

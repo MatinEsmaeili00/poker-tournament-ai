@@ -1,0 +1,72 @@
+{
+ "meta": {
+  "hero": "apex",
+  "field": "nit,nit,nit,nit,nit",
+  "pool": null,
+  "royale": null,
+  "matches": 200,
+  "series": 1,
+  "players": 6,
+  "seed": 81,
+  "workers": 20,
+  "stack": 1000,
+  "small_blind": 10,
+  "big_blind": 20,
+  "max_hands": 100,
+  "timeout": 5.0,
+  "out": "results/diag/apex_e8b_nit.json",
+  "label": "E8 apex vs 5 nit",
+  "record_stacks": false,
+  "record_dir": null,
+  "cfg": {
+   "starting_stack": 1000,
+   "small_blind": 10,
+   "big_blind": 20,
+   "max_hands": 100,
+   "timeout": 5.0,
+   "enforce_timeout": true,
+   "record_stacks": false
+  }
+ },
+ "elapsed_s": 40.19728660583496,
+ "summary": [
+  {
+   "strategy": "apex (hero)",
+   "matches": 200,
+   "win_rate": 0.6,
+   "win_ci95": 0.06789639165669999,
+   "mean_chips": 2099.68,
+   "bust_rate": 0.225,
+   "mean_rank": 2.2475,
+   "bb_per_100": 64.16618041778503,
+   "decisions": 17187,
+   "lat_mean_ms": 1.5552309663332196,
+   "lat_p50_ms": 1.2797936797142029,
+   "lat_p99_ms": 5.216727033257484,
+   "lat_max_ms": 13.82724940776825,
+   "illegal": 0,
+   "timeouts": 0,
+   "errors": 0,
+   "problems": {}
+  },
+  {
+   "strategy": "nit",
+   "matches": 1000,
+   "win_rate": 0.08,
+   "win_ci95": 0.01681492670218934,
+   "mean_chips": 780.064,
+   "bust_rate": 0.334,
+   "mean_rank": 3.7505,
+   "bb_per_100": -13.507756937023252,
+   "decisions": 80406,
+   "lat_mean_ms": 8.917617509311368,
+   "lat_p50_ms": 7.874937728047371,
+   "lat_p99_ms": 20.90637944638729,
+   "lat_max_ms": 94.22882832586765,
+   "illegal": 0,
+   "timeouts": 0,
+   "errors": 0,
+   "problems": {}
+  }
+ ]
+}

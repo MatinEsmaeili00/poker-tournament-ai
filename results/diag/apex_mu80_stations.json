@@ -1,0 +1,72 @@
+{
+ "meta": {
+  "hero": "apex_mu80",
+  "field": "calling_station,calling_station,calling_station,calling_station,calling_station",
+  "pool": null,
+  "royale": null,
+  "matches": 200,
+  "series": 1,
+  "players": 6,
+  "seed": 81,
+  "workers": 20,
+  "stack": 1000,
+  "small_blind": 10,
+  "big_blind": 20,
+  "max_hands": 100,
+  "timeout": 5.0,
+  "out": "results/diag/apex_mu80_stations.json",
+  "label": "apex_mu80 vs 5 stations",
+  "record_stacks": false,
+  "record_dir": null,
+  "cfg": {
+   "starting_stack": 1000,
+   "small_blind": 10,
+   "big_blind": 20,
+   "max_hands": 100,
+   "timeout": 5.0,
+   "enforce_timeout": true,
+   "record_stacks": false
+  }
+ },
+ "elapsed_s": 24.064013242721558,
+ "summary": [
+  {
+   "strategy": "apex_mu80 (hero)",
+   "matches": 200,
+   "win_rate": 0.9,
+   "win_ci95": 0.04157787873376898,
+   "mean_chips": 5109.32,
+   "bust_rate": 0.1,
+   "mean_rank": 1.4225,
+   "bb_per_100": 366.2169147134836,
+   "decisions": 30910,
+   "lat_mean_ms": 12.462543387421558,
+   "lat_p50_ms": 10.542302392423153,
+   "lat_p99_ms": 29.800327494740486,
+   "lat_max_ms": 91.51537250727415,
+   "illegal": 0,
+   "timeouts": 0,
+   "errors": 0,
+   "problems": {}
+  },
+  {
+   "strategy": "calling_station",
+   "matches": 1000,
+   "win_rate": 0.02,
+   "win_ci95": 0.008677289899502031,
+   "mean_chips": 178.136,
+   "bust_rate": 0.834,
+   "mean_rank": 3.9155,
+   "bb_per_100": -95.66569665929461,
+   "decisions": 174320,
+   "lat_mean_ms": 0.007990689242122753,
+   "lat_p50_ms": 0.005472451448440552,
+   "lat_p99_ms": 0.020831823348999023,
+   "lat_max_ms": 6.028487347066402,
+   "illegal": 0,
+   "timeouts": 0,
+   "errors": 0,
+   "problems": {}
+  }
+ ]
+}

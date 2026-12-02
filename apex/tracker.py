@@ -98,6 +98,7 @@ class HandState:
         self.acted_level = {}
         self.voluntary = set()
         self.aggressor = {}          # street -> last player who bet/raised
+        self.street_raisers = {}     # street -> players who bet/raised on it (E8: re-raised spots)
         self.raises = {}             # street -> number of bets/raises
         self.closed = False
         self.log = []
@@ -211,8 +212,13 @@ class Tracker:
                 continue
             to_call = min(level - seat.bet, seat.stack)
             price = to_call / (pot_after + to_call)
-            situation = ("pf_open" if level <= table.big_blind else "pf_raised") if preflop else "post"
+            if pid in hand.street_raisers.get(table.phase, ()):
+                situation = "pf_reraised" if preflop else "post_reraised"
+            else:
+                situation = ("pf_open" if level <= table.big_blind else "pf_raised") if preflop else "post"
             hand.pending[pid] = (situation, price, seat.contribution, seat.profit_loss)
+        if action == "raise":
+            hand.street_raisers.setdefault(table.phase, set()).add(self.me)
 
     # ------------------------------------------------------------------ lifecycle
     def _open_hand(self, key, table):
@@ -351,6 +357,7 @@ class Tracker:
             if action == "raise":
                 level = after
                 hand.aggressor[street] = pid
+                hand.street_raisers.setdefault(street, set()).add(pid)
                 hand.raises[street] = hand.raises.get(street, 0) + 1
             if after > before:
                 pot += after - before
@@ -384,6 +391,7 @@ class Tracker:
             if action == "raise":
                 level = final_bet
                 hand.aggressor[hand.phase] = pid
+                hand.street_raisers.setdefault(hand.phase, set()).add(pid)
                 hand.raises[hand.phase] = hand.raises.get(hand.phase, 0) + 1
             pot += added
         return tail_folded
@@ -392,8 +400,9 @@ class Tracker:
         model = self.model(pid)
         hand.pending.pop(pid, None)
         hand.log.append((street, pid, action, round(price, 3)))
+        reraised = pid in hand.street_raisers.get(street, ())
         if street == "PREFLOP":
-            situation = "pf_open" if level_before <= hand.big_blind else "pf_raised"
+            situation = "pf_reraised" if reraised else ("pf_open" if level_before <= hand.big_blind else "pf_raised")
             response = situation
             if action in ("call", "raise"):
                 model.vpip.add(True)
@@ -402,8 +411,8 @@ class Tracker:
                 model.vpip.add(False)
                 model.pfr.add(False)
         else:
-            situation = "post_facing" if facing > 0 else "post_open"
-            response = "post"
+            situation = "post_reraised" if (reraised and facing > 0) else ("post_facing" if facing > 0 else "post_open")
+            response = "post_reraised" if (reraised and facing > 0) else "post"
         if action in ("call", "raise"):
             hand.voluntary.add(pid)
         if facing > 0:
@@ -414,7 +423,10 @@ class Tracker:
         weights = hand.ranges.get(pid)
         if weights is None:
             return
-        u = PREFLOP_PERCENTILE if (self.pf_absolute and street == "PREFLOP") else percentiles(weights, board)
+        # First responses preflop: frequencies measured over full ranges -> absolute strength.
+        # Re-raised spots: measured over the player's own betting range -> relative.
+        absolute = self.pf_absolute and street == "PREFLOP" and not reraised
+        u = PREFLOP_PERCENTILE if absolute else percentiles(weights, board)
         aggression = model.aggression_frequency(situation)
 
         def width(f):
