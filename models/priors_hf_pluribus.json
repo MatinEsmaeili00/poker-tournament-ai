@@ -1,0 +1,66 @@
+{
+ "aggression": {
+  "pf_open": [
+   0.2634,
+   40.0,
+   32410
+  ],
+  "pf_raised": [
+   0.0739,
+   40.0,
+   26980
+  ],
+  "pf_reraised": [
+   0.1364,
+   40.0,
+   2310
+  ],
+  "post_open": [
+   0.3257,
+   40.0,
+   21461
+  ],
+  "post_facing": [
+   0.0794,
+   40.0,
+   7558
+  ],
+  "post_reraised": [
+   0.0581,
+   40.0,
+   637
+  ]
+ },
+ "continue": {
+  "pf_open": [
+   0.33,
+   0.3427,
+   31736
+  ],
+  "pf_raised": [
+   0.33,
+   0.2396,
+   26980
+  ],
+  "pf_reraised": [
+   0.33,
+   0.5377,
+   2310
+  ],
+  "post": [
+   0.33,
+   0.4051,
+   7558
+  ],
+  "post_reraised": [
+   0.33,
+   0.4317,
+   637
+  ]
+ },
+ "source": {
+  "dataset": "takara-ai/poker_hands (CC-BY-4.0)",
+  "subset": "pluribus",
+  "hands": 10000
+ }
+}

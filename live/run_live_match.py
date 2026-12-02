@@ -109,7 +109,8 @@ def main(argv=None):
     url = f"ws://127.0.0.1:{port}/ws"
     server = start_server(port, json.loads(a.config) if a.config else None)
     procs = []
-    logs = Path(tempfile.mkdtemp(prefix="apex-live-"))
+    logs = ROOT / "results" / "raw" / "live" / time.strftime("%Y%m%d-%H%M%S")
+    logs.mkdir(parents=True, exist_ok=True)
     try:
         procs.append(subprocess.Popen([PY, "-m", "apex", "--player-id", "apex-hero", "--url", url, "--logs", str(logs),
                                        "--models", str(logs / "models.json")] + a.hero_args.split(), cwd=ROOT))
