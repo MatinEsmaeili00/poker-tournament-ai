@@ -53,8 +53,14 @@ from .genbots import FAMILIES  # noqa: E402
 # Historical variants pin every setting they were measured with (defaults have changed since).
 _V0 = dict(use_eta=True, pf_absolute=False, adaptive_width=False, reraise_situations=False, params=Params())
 
+def _final(player_id, seed=None):
+    from apex.final import load_final_config
+    return ApexArena(player_id, seed, config=load_final_config(), strategy="apex_final")
+
+
 EXTRA = {
     **FAMILIES,
+    "apex_final": _final,                              # models/final_config.json (= the live bot)
     "apex": apex_variant("apex"),                      # current defaults (= best known)
     "apex_v0": apex_variant("apex_v0", **_V0),         # E3 "apex"
     "apex_port": apex_variant("apex_port", samples=400, learn_showdowns=False,

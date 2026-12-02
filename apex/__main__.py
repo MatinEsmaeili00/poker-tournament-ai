@@ -9,8 +9,8 @@ import argparse
 import asyncio
 import logging
 
-from .bot import Config
 from .client import Client
+from .final import load_final_config
 
 
 def main(argv=None):
@@ -22,11 +22,12 @@ def main(argv=None):
     ap.add_argument("--samples", type=int, default=None)
     ap.add_argument("--models", default="models/opponents.json", help="opponent models (persisted)")
     ap.add_argument("--logs", default="logs")
+    ap.add_argument("--config", help="bot configuration JSON (default: models/final_config.json)")
     ap.add_argument("--chip-ev", action="store_true", help="disable the tournament utility")
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    cfg = Config()
+    cfg = load_final_config(args.config)
     if args.samples:
         cfg.samples = args.samples
     if args.chip_ev:
