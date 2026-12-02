@@ -1,0 +1,47 @@
+cpp eval7 1 thread: 76.4 M hands/s (13.09 ns/hand)
+cpp eval7 20 threads: 649.5 M hands/s
+cpp equity AA vs 1 random, 100k trials 1 thread: 23.38 ms (4.28 M trials/s) eq=0.8525
+cpp equity AA vs 1 random, 20M trials 20 threads: 272.1 M trials/s eq=0.8521
+cpp equity AA vs 5 random, 100k trials 1 thread: 23.81 ms (4.20 M trials/s) eq=0.4936
+cpp equity AA vs 5 random, 20M trials 20 threads: 119.4 M trials/s eq=0.4919
+
+cuda device: NVIDIA GB10, 48 SMs, cc 12.1
+cuda eval7 kernel only: 14011 M hands/s; incl. transfers: 603 M hands/s
+cuda eval7 kernel warm: 16875 M hands/s
+cuda equity AA vs 1 random, 100k trials: 0.06 ms end-to-end eq=0.8514
+cuda equity AA vs 1 random, 1e9 trials: 230 ms -> 4347 M trials/s eq=0.8520
+cuda equity AA vs 5 random, 100k trials: 0.14 ms end-to-end eq=0.4936
+cuda equity AA vs 5 random, 1e9 trials: 528 ms -> 1894 M trials/s eq=0.4915
+
+
+| workload | implementation | result |
+|---|---|---|
+| W1 eval 7-card | Rust (PyO3 batch call, 1 thread) | 16.9 M hands/s |
+| W1 eval 7-card | Python official engine (21 subsets) | 0.012 M hands/s |
+| W1 eval 7-card | Python RangeEV lookup tables | 0.881 M hands/s |
+| W1 eval 7-card | Python treys (team bots) | 0.165 M hands/s |
+| W1 eval 7-card | bench_cpp: identical scores on all 10M hands | OK |
+| native | bench_cpp | cpp eval7 1 thread: 76.4 M hands/s (13.09 ns/hand) |
+| native | bench_cpp | cpp eval7 20 threads: 649.5 M hands/s |
+| native | bench_cpp | cpp equity AA vs 1 random, 100k trials 1 thread: 23.38 ms (4.28 M trials/s) eq=0.8525 |
+| native | bench_cpp | cpp equity AA vs 1 random, 20M trials 20 threads: 272.1 M trials/s eq=0.8521 |
+| native | bench_cpp | cpp equity AA vs 5 random, 100k trials 1 thread: 23.81 ms (4.20 M trials/s) eq=0.4936 |
+| native | bench_cpp | cpp equity AA vs 5 random, 20M trials 20 threads: 119.4 M trials/s eq=0.4919 |
+| W1 eval 7-card | bench_cuda: identical scores on all 10M hands | OK |
+| native | bench_cuda | cuda device: NVIDIA GB10, 48 SMs, cc 12.1 |
+| native | bench_cuda | cuda eval7 kernel only: 14011 M hands/s; incl. transfers: 603 M hands/s |
+| native | bench_cuda | cuda eval7 kernel warm: 16875 M hands/s |
+| native | bench_cuda | cuda equity AA vs 1 random, 100k trials: 0.06 ms end-to-end eq=0.8514 |
+| native | bench_cuda | cuda equity AA vs 1 random, 1e9 trials: 230 ms -> 4347 M trials/s eq=0.8520 |
+| native | bench_cuda | cuda equity AA vs 5 random, 100k trials: 0.14 ms end-to-end eq=0.4936 |
+| native | bench_cuda | cuda equity AA vs 5 random, 1e9 trials: 528 ms -> 1894 M trials/s eq=0.4915 |
+| W2 AA vs 1, 100k trials | Rust (PyO3, 1 thread) | 3.9 ms (eq 0.8515) |
+| W2 AA vs 1, 100k trials | Rust range-weighted simulate, 1 thread | 7.4 ms |
+| W2 AA vs 1, 100k trials | Rust range-weighted simulate, 8 threads | 2.1 ms |
+| W2 AA vs 1, 100k trials | Python treys (team v1), measured on 5k | 1545 ms (x20) |
+| W2 AA vs 1, 100k trials | Python RangeEV weighted sim, measured on 5k | 253 ms (x20) |
+| W2 AA vs 5, 100k trials | Rust (PyO3, 1 thread) | 9.2 ms (eq 0.4913) |
+| W2 AA vs 5, 100k trials | Rust range-weighted simulate, 1 thread | 26.5 ms |
+| W2 AA vs 5, 100k trials | Rust range-weighted simulate, 8 threads | 6.8 ms |
+| W2 AA vs 5, 100k trials | Python treys (team v1), measured on 5k | 3541 ms (x20) |
+| W2 AA vs 5, 100k trials | Python RangeEV weighted sim, measured on 5k | 600 ms (x20) |

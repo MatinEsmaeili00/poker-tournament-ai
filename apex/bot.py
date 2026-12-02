@@ -1,0 +1,169 @@
+"""
+ApexBot: Bayesian ranges + simulated-showdown EV on the Rust core, tournament aware.
+
+    bot = ApexBot(player_id)
+    bot.observe(payload)                 # every state message
+    action, amount = bot.decide(payload) # when current_turn == player_id
+
+Every action leaving `decide` passes `make_legal`, which enforces the server's rules
+(raise target bounds, short all-in reopen rule, no raise vs only all-in players, call/check
+consistency). Any exception inside the decision returns the server-safe fallback
+(check if free, else fold).
+"""
+
+import random
+import time
+from dataclasses import dataclass, field
+
+import numpy as np
+
+import apex_core
+
+from .cards import live_mask
+from .decision import Opp, Params, choose_by_mean, evaluate
+from .state import read_table
+from .tracker import Tracker, percentiles
+
+
+@dataclass
+class Config:
+    samples: int = 2000              # Monte Carlo showdowns per decision
+    threads: int = 1
+    use_eta: bool = True             # mix learned noise into ranges
+    learn_showdowns: bool = True
+    adaptive: bool = True
+    narrow: bool = True
+    tournament: bool = False         # utility of final stacks instead of chip EV (apex/tournament.py)
+    params: Params = field(default_factory=Params)
+    priors: dict | None = None
+    budget_s: float = 2.0            # soft deadline for one decision
+
+
+def safe_action(table, me_id):
+    me = table.seats.get(me_id)
+    if me is not None and me.bet == table.current_bet:
+        return "check", 0
+    return "fold", 0
+
+
+class ApexBot:
+    def __init__(self, player_id, config=None, seed=None, models=None):
+        self.player_id = player_id
+        self.cfg = config or Config()
+        self.rng = random.Random(seed)
+        self.models = models if models is not None else {}
+        self.tracker = Tracker(player_id, self.models, adaptive=self.cfg.adaptive, narrow=self.cfg.narrow,
+                               learn_showdowns=self.cfg.learn_showdowns, priors=self.cfg.priors)
+        self.last_info = {}
+        self.utility = None
+        if self.cfg.tournament:
+            from .tournament import TournamentUtility
+            self.utility = TournamentUtility()
+
+    # ------------------------------------------------------------------ API
+    def observe(self, payload):
+        table = read_table(payload)
+        self.tracker.observe(table)
+        return table
+
+    def decide(self, payload):
+        table = self.observe(payload)
+        start = time.perf_counter()
+        try:
+            action, amount = self._decide(table)
+        except Exception as error:          # never crash at the table
+            self.last_info = {"error": repr(error)}
+            action, amount = safe_action(table, self.player_id)
+        action, amount = self.make_legal(table, action, amount)
+        self.tracker.after_our_action(table, action, amount)
+        self.last_info["ms"] = (time.perf_counter() - start) * 1000
+        return action, amount
+
+    # ------------------------------------------------------------- legality
+    def may_raise(self, table):
+        me = table.seats[self.player_id]
+        if me.stack <= 0 or me.all_in or me.bet + me.stack <= table.current_bet:
+            return False
+        if not any(s.can_act for pid, s in table.seats.items() if pid != self.player_id):
+            return False
+        hand = self.tracker.hand
+        acted = hand.acted_level.get(table.phase) if hand else None
+        if acted is not None and acted > 0 and table.current_bet - acted < table.minimum_raise:
+            return False
+        return True
+
+    def make_legal(self, table, action, amount):
+        me = table.seats.get(self.player_id)
+        if me is None:
+            return "fold", 0
+        to_call = max(table.current_bet - me.bet, 0)
+        if action in ("raise", "bet"):
+            if not self.may_raise(table):
+                action = "call" if to_call > 0 else "check"
+            else:
+                high = me.bet + me.stack
+                low = table.current_bet + table.minimum_raise
+                target = high if high < low else max(low, min(int(amount), high))
+                if target <= table.current_bet:
+                    action = "call" if to_call > 0 else "check"
+                else:
+                    return "raise", int(target)
+        if action == "call" and to_call == 0:
+            return "check", 0
+        if action == "check" and to_call > 0:
+            return "fold", 0
+        if action == "fold" and to_call == 0:
+            return "check", 0
+        if action not in ("check", "call", "fold"):
+            return safe_action(table, self.player_id)
+        return action, 0
+
+    # ------------------------------------------------------------- decision
+    def _opponents(self, table):
+        me = table.seats[self.player_id]
+        hand = self.tracker.hand
+        dead = list(me.hole) + list(table.board)
+        live = live_mask(dead)
+        opps, weights = [], []
+        for pid in table.order:
+            seat = table.seats[pid]
+            if pid == self.player_id or not seat.dealt or seat.folded:
+                continue
+            w = hand.ranges.get(pid) if hand else None
+            w = live.astype(np.float32) if w is None else w * live
+            model = self.tracker.model(pid)
+            if self.cfg.use_eta and w.sum() > 0:
+                eta = model.eta
+                w = (1 - eta) * w / w.sum() + eta * live / live.sum()
+            w = w.astype(np.float32)
+            u = percentiles(w, table.board)
+            opps.append(Opp(pid, seat.bet, seat.stack, seat.can_act, u, model))
+            weights.append(w)
+        return opps, (np.stack(weights) if weights else None)
+
+    def _in_position(self, table):
+        live = [pid for pid in table.order if table.seats[pid].dealt and not table.seats[pid].folded]
+        if table.dealer in table.order:
+            d = table.order.index(table.dealer)
+            rotated = table.order[d + 1:] + table.order[:d + 1]
+            live = [pid for pid in rotated if pid in live]
+        return bool(live) and live[-1] == self.player_id
+
+    def _decide(self, table):
+        me = table.seats[self.player_id]
+        if table.current_turn != self.player_id or not me.hole:
+            return safe_action(table, self.player_id)
+        opps, weights = self._opponents(table)
+        if not opps:
+            return safe_action(table, self.player_id)
+        seed = self.rng.getrandbits(63)
+        my, opp, combos = apex_core.simulate(list(me.hole), list(table.board), weights, self.cfg.samples, seed,
+                                             self.cfg.threads)
+        out = evaluate(table, me, opps, my, opp, combos, self._in_position(table), self.may_raise(table),
+                       self.cfg.params)
+        if self.utility is not None:
+            (action, amount), value = self.utility.choose(table, self.player_id, opps, out)
+        else:
+            (action, amount), value = choose_by_mean(out)
+        self.last_info = {"eq": out.equity, "value": value, "n_opp": len(opps)}
+        return action, amount

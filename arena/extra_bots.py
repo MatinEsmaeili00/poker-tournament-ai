@@ -1,0 +1,37 @@
+"""New bots for the arena: Apex variants (for A/B tests) and generated opponents."""
+
+from dataclasses import replace
+
+from apex.bot import ApexBot, Config
+
+from .botapi import ArenaBot
+
+
+class ApexArena(ArenaBot):
+    wants_broadcasts = True
+
+    def __init__(self, player_id, seed=None, config=None, strategy="apex"):
+        super().__init__(player_id, seed)
+        self.strategy = strategy
+        self.bot = ApexBot(player_id, config=config, seed=seed)
+
+    def observe(self, payload):
+        self.bot.observe(payload)
+
+    def decide(self, payload):
+        return self.bot.decide(payload)
+
+
+def apex_variant(name, **overrides):
+    def factory(player_id, seed=None):
+        return ApexArena(player_id, seed, config=replace(Config(), **overrides), strategy=name)
+    return factory
+
+
+EXTRA = {
+    "apex": apex_variant("apex"),
+    "apex_port": apex_variant("apex_port", samples=400, use_eta=False, learn_showdowns=False),
+    "apex_noeta": apex_variant("apex_noeta", use_eta=False),
+    "apex_400": apex_variant("apex_400", samples=400),
+    "apex_8000": apex_variant("apex_8000", samples=8000),
+}
