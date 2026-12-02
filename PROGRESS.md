@@ -3,7 +3,7 @@
 Living log of the tournament poker AI project: the to-do list, every experiment
 (including failures), and the results. Newest log entries are at the bottom.
 
-**Currently working on:** E10 — CMA-ES tournament training of the utility + decision parameters (`results/tune/run1`); then held-out validation and the final live test.
+**Currently working on:** held-out validation of the final bot (`bench/validate.py`), then the final live test on the real server.
 
 ## Goal
 
@@ -41,7 +41,7 @@ the most chips) on the official `binaya07/ai-poker-server`, without modifying th
 - [x] Fix the nit leak: absolute preflop semantics + adaptive range cut (E7)
 - [x] Re-raised situations with data-fitted priors (E8)
 - [x] Tournament-aware utility with skill + opponent drift (E4/E4b/E8: +43 pp vs calling stations, ±0 on the pool)
-- [ ] Endgame-only utility (last 15/30 hands) vs always vs never (E12)
+- [x] Endgame-only utility (last 15/30 hands) vs always vs never (E12: +0.4 pp; always-on tuned utility wins)
 - [ ] Simulation-based search (rollouts with opponent models) vs one-step EV — not built; see RESEARCH_NOTES §3
 - [x] Client hardening: per-message error isolation (seat-loss bug found in review), 6 fault-injection tests
 - [x] Large tables: core accepts up to 22 opponents (server allows 20 players)
@@ -53,7 +53,8 @@ the most chips) on the official `binaya07/ai-poker-server`, without modifying th
 - [x] New opponent generator (parametric families) with a held-out test set (`arena/genbots.py`: 3 train, 4 test families)
 - [x] Parallel self-play / tournament training of bot parameters (E10: CMA-ES, 26,400 matches)
 - [x] More computation? 500 vs 2,000 vs 8,000 samples (E11: no difference)
-- [ ] Final evaluation: unseen opponents, many seeds, confidence intervals
+- [x] Final configuration frozen as data: `models/final_config.json` (E10)
+- [ ] Final evaluation: unseen opponents, many seeds, confidence intervals (validation running)
 
 ### Phase 6 — release
 - [x] Live harness on the real official server over WebSockets (`live/run_live_match.py`; first run: 0 rejected, 0 timeouts)
@@ -275,7 +276,31 @@ inside a generation. 6 generations, 26,400 matches, 49 minutes.
 (Scores are not comparable across generations — new seeds each time.) The direction is consistent:
 value equity more conservatively (the tuner rediscovered V2-like realization factors 0.77–0.84),
 raise only with a clear edge, do not stack off postflop unless the stack is ≤ half the pot,
-moderate risk aversion. Paired verdict on the standard pool: see E10 evaluation below.
+moderate risk aversion.
+
+**Paired verdict on the standard pool** (2,400 matches, seed 21 — seeds never used in training; the
+legacy bots were in the training population, so the held-out validation below is the real test):
+
+| hero | win rate | paired diff | bust | bb/100 | ms mean/p99 |
+|---|---|---|---|---|---|
+| Apex untuned (E8) | 44.1% | — | 54% | +156.0 | 1.1/4 |
+| tuned parameters, chip EV | 47.0% | +2.9 ± 2.2 vs untuned | 48% | +141.5 | 1.1/4 |
+| **tuned parameters + tournament utility** | **49.6% ± 2.0%** | **+5.5 ± 2.4 vs untuned; +2.6 ± 2.2 vs tuned chip EV** | 49% | +109.9 | 11/25 |
+| V2 (E3) | 43.6% | tuned+utility is **+6.0 ± 2.6** better | 55% | +137.7 | 16/43 |
+
+The utility again **trades chips for wins** (−191 chips vs the chip-EV version, +2.6 pp win rate).
+This configuration is frozen in `models/final_config.json` (bot `apex_final`, also what `python -m apex` plays).
+
+### E12 — utility only in the last 15 / 30 hands
+
+| variant | win rate | paired diff vs chip EV |
+|---|---|---|
+| utility (μ=20, drift 1.0) in the last 15 hands | 44.5% | +0.4 ± 0.4 |
+| … last 30 hands | 44.2% | +0.1 ± 0.5 |
+
+A small but very precisely measured gain (the first 70–85 hands are identical, so the paired CI is
+tight). The benefit of the utility is mostly *not* in the endgame: it comes from avoiding busts all
+match long, which the always-on tuned utility captures (E10).
 
 ### E11 — does more computation help? (2,400 paired matches each)
 
