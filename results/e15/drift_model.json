@@ -1,0 +1,38 @@
+{
+ "intercept": 11.398,
+ "coef": {
+  "vpip": 89.405,
+  "pfr": -71.463,
+  "c_post": -3.293,
+  "c_pf": -7.465,
+  "a_post": 30.515,
+  "a_pf": -98.334
+ },
+ "scale": 1.0,
+ "r2": 0.1049,
+ "matches": 5400,
+ "excluded": [
+  "gen_eq1",
+  "gen_lag",
+  "gen_passive",
+  "gen_tilt"
+ ],
+ "sources": [
+  "apex_final__calling_station.matches",
+  "apex_final__fold_bot.matches",
+  "apex_final__gen_chart.matches",
+  "apex_final__gen_eq.matches",
+  "apex_final__gen_shove.matches",
+  "apex_final__maniac.matches",
+  "apex_final__mirror.matches",
+  "apex_final__mirror_loose.matches",
+  "apex_final__mirror_tight.matches",
+  "apex_final__nit.matches",
+  "apex_final__random_bot.matches",
+  "apex_final__rangeev.matches",
+  "apex_final__stab_bot.matches",
+  "apex_final__v1.matches",
+  "apex_final__v2.matches",
+  "mixed_train.matches"
+ ]
+}

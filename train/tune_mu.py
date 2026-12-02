@@ -28,12 +28,13 @@ from arena.tournament import _job
 TYPES = ("v1,v2,rangeev,calling_station,fold_bot,maniac,mirror,mirror_loose,mirror_tight,nit,random_bot,"
          "stab_bot,gen_eq,gen_chart,gen_shove")
 # name: (low, high, start)
+# The features with weight in the chips/hand regression (train/fit_mu.py, E15).
 SPACE = {
-    "intercept": (-150.0, 250.0, 26.5),
-    "c_post": (-200.0, 300.0, 0.0),
+    "intercept": (-100.0, 200.0, 26.5),
+    "vpip": (-200.0, 400.0, 0.0),
+    "pfr": (-400.0, 200.0, 0.0),
+    "a_post": (-200.0, 300.0, 0.0),
     "a_pf": (-400.0, 200.0, 0.0),
-    "a_post": (-300.0, 200.0, 0.0),
-    "vpip": (-300.0, 300.0, 0.0),
 }
 NAMES = list(SPACE)
 
