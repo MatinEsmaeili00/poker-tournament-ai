@@ -38,8 +38,17 @@ Per opponent ID (kept across matches — IDs persist when the instructor restart
 - **Continue curve** `P(continue | price) = sigmoid(α − 5·(price − 0.33))`, price = to_call/(pot+to_call),
   α fitted per opponent by MAP (Gaussian prior) with Newton's method — every observation informs
   every bet size.
+- **Re-raised situations** (E8): a player who has *already bet or raised this street* and is raised
+  again gets separate models (`pf_reraised`, `post_reraised`). Applying a player's general continue
+  rate to his betting range made raising a bettor look profitable. These spots are rare inside one
+  match, so their priors come from data: fitted on 1,000 recorded matches, bettors continue
+  **94% preflop / 99% postflop** when raised.
 - Population priors can be fitted from recorded matches (`train/fit_priors.py`, empirical Bayes).
-  With 100 hands per match they did not change results (E5), so defaults stay hand-set.
+  For the common situations they did not change results (E5: per-opponent data dominates within a
+  match); for the rare re-raised situations they are essential (E8).
+- Hugging Face hand histories (Pluribus, HandHQ) were converted into the same statistics
+  (`train/hf_priors.py`): humans fold to postflop bets ~60% of the time, our bot population ~11%.
+  Using them as priors cost 7.8 pp (E9) — the right data is data from the actual opponents.
 
 ## 3. Ranges (Bayes' rule on 1326 hands)
 
@@ -47,11 +56,13 @@ Each opponent's range is a weight per two-card hand. After each action:
 `new weight = old weight × P(action | hand)`, with the model "a player who takes an action with
 frequency f takes it with the strongest f of his hands" (soft cut + 10–15% noise floor).
 
-Two corrections found by measurement (E7, the nit leak — 7% → 41% win rate vs 5 nits):
+Corrections found by measurement (E7, the nit leak — 7% → 41% win rate vs 5 nits; E8 → 60%):
 - **Preflop thresholds use absolute strength.** Frequencies are measured mostly from first actions
   (full ranges), so "continues 5% vs a raise" means *the top 5% of all hands*. Applying it to an
   already-narrowed range (RangeEV) makes a nit fold 95% of its premiums to a 3-bet.
 - **Cut softness ≤ f/3.** A fixed 0.06-percentile blur turned a 6% range into ~15%.
+- **Each frequency is applied in the conditioning it was measured in**: first responses preflop
+  on absolute strength, responses after one's own bet (re-raised) relative to the betting range.
 
 Hand order: preflop by all-in equity vs a random hand; postflop by made-hand percentile on the
 board plus flush/straight-draw bonuses (Rust `board_strength`).
@@ -119,4 +130,5 @@ win rate. Validation uses held-out families and new seeds only.
 | Population priors from data | ±0 (per-opponent data dominates) |
 | η noise mixing into ranges | hurts vs tight players (E7) |
 | CFR+ heads-up push/fold equilibrium | −2.9 pp vs exploitative EV at 10 bb (E6) |
-| More Monte Carlo samples (CUDA) | not needed: 2,000 Rust samples ≈ 1 ms |
+| Priors from Hugging Face human / Pluribus hands | −7.8 pp (E9): a different population |
+| More Monte Carlo samples (CUDA) | not needed: 2,000 Rust samples ≈ 1 ms (E11 measures 500 vs 8,000) |

@@ -71,6 +71,8 @@ EXTRA = {
     "apex_hf_pluribus": apex_variant("apex_hf_pluribus", priors_path="models/priors_hf_pluribus.json"),
     "apex_hf_handhq": apex_variant("apex_hf_handhq", priors_path="models/priors_hf_handhq.json"),
     "apex_botpriors": apex_variant("apex_botpriors", priors_path="models/priors_e8.json"),
+    "apex_end15": apex_variant("apex_end15", tournament=True, mu_me=20.0, opp_drift_weight=1.0, utility_last_hands=15),
+    "apex_end30": apex_variant("apex_end30", tournament=True, mu_me=20.0, opp_drift_weight=1.0, utility_last_hands=30),
     "apex_s500": apex_variant("apex_s500", samples=500),
     "apex_s8000": apex_variant("apex_s8000", samples=8000),
     "apex_mu40": apex_variant("apex_mu40", tournament=True, mu_me=40.0, opp_drift_weight=0.5),

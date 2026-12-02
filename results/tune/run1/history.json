@@ -1,0 +1,34 @@
+[
+ {
+  "generation": 0,
+  "best": 0.385,
+  "mean": 0.3315,
+  "incumbent": 0.3775,
+  "best_bust": 0.6125,
+  "best_params": {
+   "r_pre": 0.984613715477143,
+   "r_flop": 0.8654886458441701,
+   "r_turn": 0.9970457825054138,
+   "ip_bonus": 0.02302109197841059,
+   "raise_margin": 0.015580958853156433,
+   "pre_allin_bb": 23.24073325409072,
+   "allin_spr": 2.4907807180383905,
+   "sigma": 205.28085801579687,
+   "mu_me": 19.89498175969078,
+   "opp_drift": 0.4832092705750016
+  },
+  "mean_params": {
+   "r_pre": 0.9,
+   "r_flop": 0.93,
+   "r_turn": 0.96,
+   "ip_bonus": 0.03,
+   "raise_margin": 0.02,
+   "pre_allin_bb": 25.0,
+   "allin_spr": 1.5,
+   "sigma": 200.0,
+   "mu_me": 20.0,
+   "opp_drift": 1.0
+  },
+  "secs": 445.20629692077637
+ }
+]

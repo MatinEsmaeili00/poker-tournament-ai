@@ -37,6 +37,7 @@ class Config:
     sigma: float = 200.0             # utility volatility, fit by train/fit_utility.py (E4)
     mu_me: float = 0.0               # our expected chips/hand (skill drift) in the utility
     opp_drift_weight: float = 0.0    # weight of opponents' observed chips/hand in the utility
+    utility_last_hands: int = 1000   # use the utility only when this many hands (or fewer) remain
     params: Params = field(default_factory=lambda: Params(preflop_allin_max_bb=25, allin_spr_max=1.5))  # E4
     priors: dict | None = None
     budget_s: float = 2.0            # soft deadline for one decision
@@ -227,7 +228,8 @@ class ApexBot:
                                              self.cfg.threads)
         out = evaluate(table, me, opps, my, opp, combos, self._in_position(table), self.may_raise(table),
                        self.cfg.params)
-        if self.utility is not None:
+        hands_left = table.max_hands - table.hand_number
+        if self.utility is not None and hands_left <= self.cfg.utility_last_hands:
             (action, amount), value = self.utility.choose(table, self.player_id, opps, out)
         else:
             (action, amount), value = choose_by_mean(out)
