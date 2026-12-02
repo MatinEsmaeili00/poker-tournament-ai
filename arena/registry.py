@@ -27,6 +27,19 @@ def names():
 
 def make_bot(name, player_id, seed=None):
     _load()
+    if name.startswith("apex_final:"):
+        # the final configuration with Config overrides, e.g. apex_final:{"mu_me":80}
+        import json
+        from dataclasses import replace
+        from apex.final import load_final_config
+        from .extra_bots import ApexArena
+        overrides = json.loads(name[len("apex_final:"):])
+        priors_path = overrides.pop("priors_path", None)
+        if priors_path:
+            from .extra_bots import load_priors
+            overrides["priors"] = load_priors(priors_path)
+        cfg = replace(load_final_config(), **overrides)
+        return ApexArena(player_id, seed, config=cfg, strategy=name)
     if name.startswith("apex:"):
         from apex.tunable import from_name
         from .extra_bots import ApexArena

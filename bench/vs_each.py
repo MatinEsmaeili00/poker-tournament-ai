@@ -8,6 +8,7 @@ below another is a leak to investigate (that is how the nit leak, E7, was found)
 """
 
 import argparse
+import re
 import json
 import subprocess
 import sys
@@ -18,7 +19,8 @@ TYPES = ("calling_station,fold_bot,maniac,mirror,mirror_loose,mirror_tight,nit,r
 
 
 def run(hero, opp, matches, seed, out_dir):
-    out = Path(out_dir) / f"{hero}__{opp}.json"
+    safe = re.sub(r"[^A-Za-z0-9_.=-]+", "_", hero).strip("_")
+    out = Path(out_dir) / f"{safe}__{opp}.json"
     if not out.exists():
         subprocess.run([sys.executable, "-m", "arena.tournament", "--hero", hero, "--field", ",".join([opp] * 5),
                         "--matches", str(matches), "--seed", str(seed), "--out", str(out)],
@@ -37,7 +39,7 @@ def main():
     ap.add_argument("--out", default="results/vs_each")
     a = ap.parse_args()
     Path(a.out).mkdir(parents=True, exist_ok=True)
-    heroes = a.heroes.split(",")
+    heroes = a.heroes.split(";") if ";" in a.heroes else a.heroes.split(",")
     print("| opponents (x5) | " + " | ".join(f"{h} win / bb100 / bust" for h in heroes) + " |")
     print("|---|" + "---|" * len(heroes))
     totals = {h: [] for h in heroes}

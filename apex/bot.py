@@ -88,7 +88,24 @@ class ApexBot:
     def observe(self, payload):
         table = read_table(payload)
         self.tracker.observe(table)
+        self.last_table = table
         return table
+
+    def report(self):
+        """End-of-match summary for experiments: the table read and our result."""
+        from .adaptive import table_features
+        table = getattr(self, "last_table", None)
+        if table is None or self.player_id not in table.seats:
+            return {}
+        me = table.seats[self.player_id]
+        out = {"mu_used": self.utility.mu_me if self.utility is not None else None,
+               "profit": me.profit_loss, "hands": me.hands_played}
+        pids = [pid for pid in table.order if pid != self.player_id]
+        if pids:
+            from .adaptive import FEATURES, opponent_features
+            rows = [opponent_features(self.tracker.model(pid)) for pid in pids]
+            out["features_all"] = {k: round(sum(r[k] for r in rows) / len(rows), 4) for k in FEATURES}
+        return out
 
     def decide(self, payload):
         """observe + choose + commit (what the arena and simple callers use)."""

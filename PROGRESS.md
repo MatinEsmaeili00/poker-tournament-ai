@@ -3,7 +3,9 @@
 Living log of the tournament poker AI project: the to-do list, every experiment
 (including failures), and the results. Newest log entries are at the bottom.
 
-**Status:** complete and validated. The tournament bot is `python -m apex` with `models/final_config.json`.
+**Status:** v1 complete and validated (`python -m apex` with `models/final_config.json`).
+**Now (Phase 7):** learning from every opponent type — adapting the play to the table, learning from
+each match's result, and a second Hugging Face test with bot (not human) data. See the to-do list.
 Next steps when you have them: your recorded opponent logs → `train.replay` / `train.fit_priors`
 (see docs/RUNNING.md §5), and re-running `tests/test_live.py` against the server version used on the day.
 
@@ -62,6 +64,17 @@ the most chips) on the official `binaya07/ai-poker-server`, without modifying th
 - [x] Live harness on the real official server over WebSockets (`live/run_live_match.py`; first run: 0 rejected, 0 timeouts)
 - [x] Final live test with the final bot (3 matches with restarts: 0 rejected, 0 timeouts, max 21 ms)
 - [x] Docs: README (build + run), ALGORITHMS.md, RUNNING.md, TOURNAMENT_CHECKLIST.md, results
+
+### Phase 7 — learn from every opponent type (request of 2026-12-02: "train it on different types of
+opponents; even when it loses a game it learns from it, captures the other players' behavior and uses
+the correct technique; can it learn from Hugging Face?")
+- [x] E13: does Apex get better in later matches against the same opponents? → **no** (flat learning
+  curve); corrects the earlier reading of the series field
+- [ ] E14: oracle — the best risk attitude per opponent type (19 types × 6 settings × 200 matches)
+- [ ] E15: table-adaptive play: read the table from the opponent models → choose the risk attitude
+  (learned from many opponent types), plus learning from our own results across matches
+- [ ] E16: Hugging Face bot-population data (`optimatechlabs/signed-poker-hands-10m`) as priors
+- [ ] Held-out validation of the adaptive bot vs `apex_final` (paired), live test, docs
 
 ## Experiments and results
 
@@ -361,7 +374,7 @@ Paired differences (same matches):
 
 **Apex beats every existing bot in every field**: +3.7 to +10.8 pp over V2 (the strongest), +20 to
 +27 pp over RangeEV, +28 to +34 pp over the team's v1. Its advantage is largest in the series field
-(+10.8 pp), where its opponent models carry over between matches. Apex never made an illegal
+(+10.8 pp); E13 shows this comes from that field's lineups, not from opponent memory. Apex never made an illegal
 action, timed out or errored; v1 made 3–14 illegal raises per field (the short-all-in rule).
 
 ### Final live test on the real official server (`live/run_live_match.py`)
@@ -376,6 +389,22 @@ maniac, calling_station, V2, gen_eq; instructor observer presses Start and Resta
 
 The live JSONL log replayed through `train.replay` gives the same five opponent models the client
 saved itself (maniac raises 87% unopened, nit continues 20% vs raises, calling station 81%).
+
+### E13 — does Apex learn across matches? (learning curve in the series field)
+
+The series field plays 5 consecutive matches with the same bot objects (240 lineups × 5). Win rate by
+match index, same matches for every hero (`results/validation/series__*.matches.json`):
+
+| hero | match 1 | match 2 | match 3 | match 4 | match 5 |
+|---|---|---|---|---|---|
+| apex_final | 51.2% | 53.8% | 51.0% | 50.4% | 49.4% |
+| v2 | 37.1% | 35.0% | 49.2% | 39.6% | 41.2% |
+
+(± 6.3 pp each.) **Flat.** Apex already wins 51% of *first* matches, so carrying opponent models into
+later matches adds nothing measurable; the series field's +10.8 pp over V2 is a property of its 240
+lineups (V2 is weak on them), not of memory. Reason: the opponent model's statistics converge within
+a few dozen hands (same finding as E5), so after one match there is little left to learn *about the
+opponents*. What the bot never learns is *how to play this table* (its risk attitude is fixed) — E14/E15.
 
 ## Failures and lessons
 
@@ -400,6 +429,9 @@ saved itself (maniac raises 87% unopened, nit continues 20% vs raises, calling s
 - **Human data (HF) as priors: −7.8 pp** (E9): the population matters more than the data volume.
 - **Exploitability bug** in the first CFR report (negative values): the big blind's best response
   omitted the small blind's fold payoff. Fixed; convergence verified.
+- **I over-read the series result** (final validation): "largest advantage where models carry over"
+  was a guess; the per-match learning curve (E13) shows no memory effect. Lesson: claim a mechanism only
+  with the experiment that isolates it.
 - First Rust/C++ comparison was unfair (C++ had `-march=native`, Rust did not): Rust looked 30% slower;
   with equal flags it is 20% faster. Lesson: compare languages with equal optimization flags.
 

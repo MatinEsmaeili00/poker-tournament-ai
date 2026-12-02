@@ -26,6 +26,9 @@ class ApexArena(ArenaBot):
     def internal_errors(self):
         return self.bot.internal_errors
 
+    def report(self):
+        return self.bot.report()
+
 
 _PRIORS = {}
 

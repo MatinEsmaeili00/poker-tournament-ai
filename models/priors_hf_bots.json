@@ -1,0 +1,108 @@
+{
+ "aggression": {
+  "pf_open": [
+   0.1654,
+   23.04,
+   713866
+  ],
+  "pf_raised": [
+   0.1309,
+   24.33,
+   304439
+  ],
+  "pf_reraised": [
+   0.0,
+   2.0,
+   39840
+  ],
+  "post_open": [
+   0.472,
+   6.33,
+   341508
+  ],
+  "post_facing": [
+   0.2229,
+   19.82,
+   204009
+  ],
+  "post_reraised": [
+   0.0,
+   2.0,
+   45314
+  ]
+ },
+ "continue": {
+  "pf_open": [
+   0.33,
+   0.3384,
+   642364
+  ],
+  "pf_raised": [
+   0.33,
+   0.3236,
+   304439
+  ],
+  "pf_reraised": [
+   0.33,
+   0.6066,
+   39840
+  ],
+  "post": [
+   0.33,
+   0.4747,
+   204009
+  ],
+  "post_reraised": [
+   0.33,
+   0.4194,
+   45314
+  ]
+ },
+ "source": {
+  "dataset": "optimatechlabs/signed-poker-hands-10m (CC-BY-4.0)",
+  "credit": "OptimaTech Labs and Appently, Signed Poker Hands 10M (2026)",
+  "hands": 199999
+ },
+ "per_bot_aggression": {
+  "Pip": {
+   "pf_open": 0.299,
+   "pf_raised": 0.262,
+   "pf_reraised": 0.0,
+   "post_open": 0.759,
+   "post_facing": 0.402,
+   "post_reraised": 0.0
+  },
+  "Sable": {
+   "pf_open": 0.133,
+   "pf_raised": 0.115,
+   "pf_reraised": 0.0,
+   "post_open": 0.47,
+   "post_facing": 0.21,
+   "post_reraised": 0.0
+  },
+  "Mara": {
+   "pf_open": 0.184,
+   "pf_raised": 0.149,
+   "pf_reraised": 0.0,
+   "post_open": 0.577,
+   "post_facing": 0.269,
+   "post_reraised": 0.0
+  },
+  "Brann": {
+   "pf_open": 0.079,
+   "pf_raised": 0.07,
+   "pf_reraised": 0.0,
+   "post_open": 0.282,
+   "post_facing": 0.142,
+   "post_reraised": 0.0
+  },
+  "Odile": {
+   "pf_open": 0.119,
+   "pf_raised": 0.095,
+   "pf_reraised": 0.0,
+   "post_open": 0.27,
+   "post_facing": 0.175,
+   "post_reraised": 0.0
+  }
+ }
+}

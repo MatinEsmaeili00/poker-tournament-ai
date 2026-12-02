@@ -56,6 +56,7 @@ class SeatResult:
     timeouts: int = 0
     errors: int = 0
     problems: dict = field(default_factory=dict)  # message -> count
+    extra: dict = field(default_factory=dict)     # bot.report() at match end (e.g. Apex's table read)
 
 
 @dataclass
@@ -134,6 +135,13 @@ class MatchRunner:
                 res = self._results[bot.player_id]
                 res.errors += caught
                 res.problems["internal fallback"] = res.problems.get("internal fallback", 0) + caught
+        for bot in self.bots:
+            report = getattr(bot, "report", None)
+            if report is not None:
+                try:
+                    self._results[bot.player_id].extra = report() or {}
+                except Exception:
+                    pass
         stacks = {pid: p.stack for pid, p in engine.players.items()}
         best = max(stacks.values())
         leaders = [pid for pid, s in stacks.items() if s == best]
