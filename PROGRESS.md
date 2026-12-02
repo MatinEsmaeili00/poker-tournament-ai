@@ -3,7 +3,9 @@
 Living log of the tournament poker AI project: the to-do list, every experiment
 (including failures), and the results. Newest log entries are at the bottom.
 
-**Currently working on:** held-out validation of the final bot (`bench/validate.py`), then the final live test on the real server.
+**Status:** complete and validated. The tournament bot is `python -m apex` with `models/final_config.json`.
+Next steps when you have them: your recorded opponent logs → `train.replay` / `train.fit_priors`
+(see docs/RUNNING.md §5), and re-running `tests/test_live.py` against the server version used on the day.
 
 ## Goal
 
@@ -54,12 +56,12 @@ the most chips) on the official `binaya07/ai-poker-server`, without modifying th
 - [x] Parallel self-play / tournament training of bot parameters (E10: CMA-ES, 26,400 matches)
 - [x] More computation? 500 vs 2,000 vs 8,000 samples (E11: no difference)
 - [x] Final configuration frozen as data: `models/final_config.json` (E10)
-- [ ] Final evaluation: unseen opponents, many seeds, confidence intervals (validation running)
+- [x] Final evaluation: unseen opponents, many seeds, paired confidence intervals (validation below)
 
 ### Phase 6 — release
 - [x] Live harness on the real official server over WebSockets (`live/run_live_match.py`; first run: 0 rejected, 0 timeouts)
-- [ ] Final live test with the final bot (multiple matches, restarts)
-- [ ] Docs: README (build + run), ALGORITHMS.md, results
+- [x] Final live test with the final bot (3 matches with restarts: 0 rejected, 0 timeouts, max 21 ms)
+- [x] Docs: README (build + run), ALGORITHMS.md, RUNNING.md, TOURNAMENT_CHECKLIST.md, results
 
 ## Experiments and results
 
@@ -314,6 +316,67 @@ match long, which the always-on tuned utility captures (E10).
 why the GPU (0.14 ms per 100k samples, E2) is not used in the live bot: it would add a CUDA
 dependency for zero measured gain. The GPU is used where bulk compute matters (E6 equity matrix).
 
+### Final validation (held-out; `bench/validate.py`, `results/validation/`)
+
+New seed range (9001+) never used before; every hero plays the identical 1,200 matches per field.
+Fields: **heldout** = only the 4 TEST generated families (never used in development or tuning);
+**legacy** = the 12 existing bots; **mixed** = all 19 opponent types; **series** = mixed, 5 consecutive
+matches with the same opponents (instructor restarts; tests opponent memory across matches).
+
+| field | hero | win rate | mean chips | bust | bb/100 | latency ms mean/p99/max | illegal | timeouts | errors |
+|---|---|---|---|---|---|---|---|---|---|
+| heldout | apex_final | 46.2% ± 2.8 | 2489 | 54% | +156.8 | 11.0/26/74 | 0 | 0 | 0 |
+| heldout | v2 | 39.8% ± 2.8 | 2391 | 59% | +224.7 | 17.0/42/121 | 0 | 0 | 0 |
+| heldout | rangeev | 25.8% ± 2.5 | 1547 | 74% | +176.3 | 2.9/10/24 | 0 | 0 | 0 |
+| heldout | v1 | 18.3% ± 2.2 | 1095 | 81% | +25.7 | 11.5/27/94 | 14 | 0 | 0 |
+| legacy | apex_final | 48.1% ± 2.8 | 2304 | 51% | +102.9 | 11.5/24/71 | 0 | 0 | 0 |
+| legacy | v2 | 44.4% ± 2.8 | 2484 | 54% | +153.6 | 15.4/41/126 | 0 | 0 | 0 |
+| legacy | rangeev | 25.8% ± 2.5 | 1512 | 73% | +79.1 | 3.0/9/39 | 0 | 0 | 0 |
+| legacy | v1 | 20.3% ± 2.3 | 1115 | 78% | +18.1 | 11.6/27/81 | 10 | 0 | 0 |
+| mixed | apex_final | 46.8% ± 2.8 | 2287 | 51% | +101.1 | 11.5/25/76 | 0 | 0 | 0 |
+| mixed | v2 | 40.5% ± 2.8 | 2273 | 57% | +135.9 | 15.4/41/88 | 0 | 0 | 0 |
+| mixed | rangeev | 25.8% ± 2.5 | 1504 | 74% | +84.5 | 2.9/8/32 | 0 | 0 | 0 |
+| mixed | v1 | 18.2% ± 2.2 | 1017 | 81% | +2.9 | 11.6/26/93 | 14 | 0 | 0 |
+| series | apex_final | 51.2% ± 2.8 | 2447 | 47% | +109.4 | 11.3/24/63 | 0 | 0 | 0 |
+| series | v2 | 40.4% ± 2.8 | 2272 | 56% | +128.8 | 15.4/41/103 | 0 | 0 | 0 |
+| series | rangeev | 24.2% ± 2.4 | 1411 | 74% | +69.7 | 2.9/9/26 | 0 | 0 | 0 |
+| series | v1 | 16.8% ± 2.1 | 926 | 82% | -12.5 | 11.6/28/81 | 3 | 0 | 0 |
+
+Paired differences (same matches):
+
+| field | apex_final vs | win rate | paired diff (pp) | bust diff (pp) | chips diff |
+|---|---|---|---|---|---|
+| heldout | rangeev | 46.2% vs 25.8% | **+20.5 ± 3.5** | -20.4 ± 3.5 | +942 ± 196 |
+| heldout | v1 | 46.2% vs 18.3% | **+27.9 ± 3.3** | -26.9 ± 3.3 | +1394 ± 185 |
+| heldout | v2 | 46.2% vs 39.8% | **+6.4 ± 3.4** | -5.2 ± 3.4 | +98 ± 194 |
+| legacy | rangeev | 48.1% vs 25.8% | **+22.2 ± 3.5** | -22.8 ± 3.5 | +792 ± 188 |
+| legacy | v1 | 48.1% vs 20.3% | **+27.8 ± 3.4** | -27.3 ± 3.4 | +1189 ± 175 |
+| legacy | v2 | 48.1% vs 44.4% | **+3.7 ± 3.6** | -3.1 ± 3.6 | -180 ± 191 |
+| mixed | rangeev | 46.8% vs 25.8% | **+21.1 ± 3.5** | -22.6 ± 3.6 | +783 ± 189 |
+| mixed | v1 | 46.8% vs 18.2% | **+28.6 ± 3.4** | -29.8 ± 3.4 | +1270 ± 176 |
+| mixed | v2 | 46.8% vs 40.5% | **+6.4 ± 3.7** | -5.6 ± 3.7 | +13 ± 192 |
+| series | rangeev | 51.2% vs 24.2% | **+26.9 ± 3.6** | -27.4 ± 3.6 | +1036 ± 186 |
+| series | v1 | 51.2% vs 16.8% | **+34.4 ± 3.4** | -35.2 ± 3.4 | +1521 ± 175 |
+| series | v2 | 51.2% vs 40.4% | **+10.8 ± 3.7** | -8.8 ± 3.7 | +175 ± 188 |
+
+**Apex beats every existing bot in every field**: +3.7 to +10.8 pp over V2 (the strongest), +20 to
++27 pp over RangeEV, +28 to +34 pp over the team's v1. Its advantage is largest in the series field
+(+10.8 pp), where its opponent models carry over between matches. Apex never made an illegal
+action, timed out or errored; v1 made 3–14 illegal raises per field (the short-all-in rule).
+
+### Final live test on the real official server (`live/run_live_match.py`)
+
+Unmodified server (`0382d60`, default config: 6 players, 1000 chips, 10/20, 100 hands, 5 s), real
+WebSockets, the exact tournament bot (`python -m apex`, `models/final_config.json`) against nit,
+maniac, calling_station, V2, gen_eq; instructor observer presses Start and Restart:
+
+| matches | Apex wins | decisions | latency mean / p99 / max | rejected actions | server timeouts |
+|---|---|---|---|---|---|
+| 3 (35, 100, 100 hands) | 2 | 179 | 11.2 / 20.6 / 20.8 ms | 0 | 0 |
+
+The live JSONL log replayed through `train.replay` gives the same five opponent models the client
+saved itself (maniac raises 87% unopened, nit continues 20% vs raises, calling station 81%).
+
 ## Failures and lessons
 
 - **uint32 overflow in the first Apex build** (`np.where(cont, opp_scores, -1)`): every decision raised,
@@ -349,3 +412,6 @@ dependency for zero measured gain. The GPU is used where bulk compute matters (E
   CMA-ES trainer, GPU equity matrix + CFR+ push/fold (rejected), nit leak found and fixed.
 - 2026-12-02: E8 re-raised situations, calling-station analysis, E9 HF priors (rejected). Live pytest.
   CMA-ES training started.
+- 2026-12-02: client hardening (seat-loss bug fixed, fault-injection tests), large tables, E10 training
+  (+6.0 pp vs V2), E11 samples, E12 endgame utility, final config frozen, held-out validation (Apex
+  first in every field), final live test. All 44 tests pass.

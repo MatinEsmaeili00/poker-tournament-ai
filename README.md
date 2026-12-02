@@ -18,25 +18,37 @@ match with the most chips — not chips per hand. Every design choice is backed 
 | [`docs/HF_RESEARCH.md`](docs/HF_RESEARCH.md) | Hugging Face datasets/models survey and what we use |
 | [`docs/RUNNING.md`](docs/RUNNING.md) | Every command: build, test, benchmark, train, play live |
 
-## Results so far
+## Results
 
 Tournament win rate = share of 6-player, 100-hand matches finished with the most chips (16.7% is an
-average seat). Official engine, 2,400 matches per row, identical lineups/decks for every hero.
+average seat). Official engine; every hero plays identical matches; ± = 95% CI.
 
-| bot | win rate | bust | bb/100 | ms / decision |
-|---|---|---|---|---|
-| team v1 (Monte Carlo vs random hands) | 19.0% (E1 royale) | 79% | +7 | 12 |
-| RangeEV | 27.6% | 72% | +88 | 3 |
-| V2 (best existing bot) | 43.6% | 55% | +138 | 16 |
-| Apex v0 = RangeEV ported to the Rust core | 28.4% | 71% | +105 | 1.2 |
-| + all-in only when short (E4) | 32.7% | 66% | +130 | 1.1 |
-| + fixed range semantics: absolute preflop, adaptive cut, no η (E7) | 42.6% | 56% | +149 | 1.0 |
-| + re-raised situations, data-fitted (E8) | **44.1%** | 54% | +156 | 1.1 |
+**Final validation** (1,200 matches per field, seeds never used before; `held-out` = opponent
+families never used in development or tuning; `series` = 5 consecutive matches vs the same bots):
 
-Against specific opponent types (hero vs 5 copies): vs nits 7% → **60%** (V2 40.5%); vs calling
-stations with the tournament utility 47% → **90%** (V2 79.5%). Rejected after measurement: CFR+
-push/fold equilibrium (−2.9 pp), Hugging Face human priors (−7.8 pp), uniform risk aversion (±0).
-Details and every failure: [`PROGRESS.md`](PROGRESS.md).
+| field | **Apex** | V2 | RangeEV | team v1 | Apex − V2 (paired) |
+|---|---|---|---|---|---|
+| held-out families | **46.2%** | 39.8% | 25.8% | 18.3% | +6.4 ± 3.4 pp |
+| existing bots | **48.1%** | 44.4% | 25.8% | 20.3% | +3.7 ± 3.6 pp |
+| mixed (19 opponent types) | **46.8%** | 40.5% | 25.8% | 18.2% | +6.4 ± 3.7 pp |
+| 5-match series | **51.2%** | 40.4% | 24.2% | 16.8% | +10.8 ± 3.7 pp |
+
+Apex: 0 illegal actions, 0 timeouts, 0 errors; 11 ms mean / 25 ms p99 per decision (limit 5 s).
+Real-server live test: 3 matches with restarts, 0 rejected actions, 0 timeouts, max 21 ms.
+
+How it got there (standard pool, 2,400 paired matches per row):
+
+| step | win rate |
+|---|---|
+| RangeEV ported to the Rust core (Apex v0) | 28.4% |
+| + all-in only when short (E4) | 32.7% |
+| + range semantics fixed: absolute preflop, adaptive cut, no η (E7) | 42.6% |
+| + re-raised situations with data-fitted priors (E8) | 44.1% |
+| + CMA-ES-trained parameters (E10) | 47.0% |
+| + trained tournament utility (E10) | **49.6%** (V2: 43.6%) |
+
+Measured and rejected: CFR+ push/fold equilibrium (−2.9 pp), Hugging Face human/Pluribus priors
+(−7.8 pp), more Monte Carlo samples (±0), uniform risk aversion (±0). Details: [`PROGRESS.md`](PROGRESS.md).
 
 ## Architecture
 
