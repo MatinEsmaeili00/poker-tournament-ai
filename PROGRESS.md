@@ -93,7 +93,8 @@ losing, figure out why; every time it plays a game it needs to record that game 
 - [x] CMA-ES training of the bluff read, heads-up floor and our own bluffing (`train/tune_noise.py`)
 - [x] Pre-registered validation on new seeds (class table, held-out families, heads-up) → **rejected**
   (class table +4.2 pp, but held-out families −5.0 pp)
-- [ ] Ablation: which change costs the held-out field; candidate E17c; validation on fresh seeds
+- [x] Ablation: the bluff read is the whole class-table gain (+4.8 pp); heads-up floor dropped
+- [ ] Candidate E17c (bluff read + raise margin) validated on fresh seeds
 - [ ] Bluff experiment: does Apex win more if it bluffs more or less (`results/e17/run_bluff.sh`)
 
 ## Experiments and results
@@ -684,6 +685,21 @@ honest at a middling frequency (implied noise 0.46–0.59 at f ≈ 0.2–0.26, w
 0.57–0.82); E17 also busts more often there (44% → 49%). Likely reason (a hypothesis until the ablation):
 it reads their value bets as bluffs and pays them off. The live bot stays in place. Next: an ablation
 (`results/e17/run_ablation.sh`, new seed 9721) to find which of the three changes costs the held-out field.
+
+**Ablation (pre-registered in `results/e17/run_ablation.sh`, seed 9721, 1,200 paired matches).** Each
+change added alone to the live bot; difference vs the live bot:
+
+| change | class table | held-out families | kept by the rule (live > 0, held-out CI not all below 0) |
+|---|---:|---:|---|
+| N: tuned bluff read | **+4.8 ± 2.7** | −1.7 ± 2.8 | yes |
+| H: heads-up risk floor 17.4 | −0.3 ± 0.7 | −0.3 ± 1.2 | no |
+| R: raise margin 0.026 | +0.2 ± 2.0 | −0.8 ± 1.9 | yes |
+| all three (= E17) | +3.2 ± 2.6 | **−3.0 ± 2.8** | — |
+
+The bluff read is the whole gain on the class table; the held-out cost is spread over the three changes
+(roughly additive). The heads-up floor shows no gain at six seats (it only acts once heads-up). Candidate
+**E17c** = live bot + N + R (`models/e17c_config.json`), validated on fresh seeds 9731/9732 with the same
+rule (`results/e17/run_validate_e17c.sh`).
 
 ## Failures and lessons
 

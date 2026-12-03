@@ -1,0 +1,52 @@
+{
+ "source": "E17c: E15b live config + the tuned bluff read (noise_map) and raise margin 0.026; the heads-up floor was dropped by the ablation (results/e17/run_ablation.sh)",
+ "config": {
+  "tournament": true,
+  "sigma": 187.98,
+  "mu_me": 26.53,
+  "opp_drift_weight": 0.0826,
+  "samples": 2000,
+  "pf_absolute": true,
+  "adaptive_width": true,
+  "reraise_situations": true,
+  "use_eta": false,
+  "pushfold": false,
+  "adaptive_mu": true,
+  "mu_bounds": [
+   26.53,
+   150.0
+  ],
+  "mu_model": {
+   "intercept": 0.611,
+   "coef": {
+    "vpip": 189.083,
+    "pfr": -400.0,
+    "a_post": 107.988,
+    "a_pf": -269.642
+   }
+  },
+  "noise_map": {
+   "post_raise": [
+    -0.2928,
+    4.2784
+   ],
+   "pf_raise": [
+    0.1016,
+    0.0
+   ],
+   "call": 0.1282
+  }
+ },
+ "params": {
+  "realization": {
+   "PREFLOP": 0.7654,
+   "FLOP": 0.7787,
+   "TURN": 0.8429,
+   "RIVER": 1.0
+  },
+  "in_position_bonus": 0.0,
+  "raise_margin": 0.026,
+  "preflop_allin_max_bb": 26.89,
+  "allin_spr_max": 0.5
+ }
+}
