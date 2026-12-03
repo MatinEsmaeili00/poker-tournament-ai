@@ -54,6 +54,12 @@ class Config:
     mu_model: dict | None = None     # {"intercept": a, "coef": {feature: b}}
     mu_bounds: tuple = (10.0, 150.0)
     results_hands: float = 0.0
+    # E17: bluff detector (learned per-opponent action noise, apex/opponents.py) and a separate
+    # risk floor once only one opponent is left in the match.
+    learn_noise: bool = False
+    noise_prior: dict | None = None  # {"post_raise": [mean, strength], ...}; default (0.10, 4) each
+    mu_floor_hu: float | None = None
+    noise_map: dict | None = None    # {"pf_raise": [a, b], "post_raise": [a, b], "call": c}
 
 
 _PUSHFOLD = {}
@@ -83,7 +89,9 @@ class ApexBot:
         self.models = models if models is not None else {}
         self.tracker = Tracker(player_id, self.models, adaptive=self.cfg.adaptive, narrow=self.cfg.narrow,
                                learn_showdowns=self.cfg.learn_showdowns, priors=self.cfg.priors,
-                               pf_absolute=self.cfg.pf_absolute, adaptive_width=self.cfg.adaptive_width)
+                               pf_absolute=self.cfg.pf_absolute, adaptive_width=self.cfg.adaptive_width,
+                               learn_noise=self.cfg.learn_noise, noise_prior=self.cfg.noise_prior,
+                               noise_map=self.cfg.noise_map)
         self.last_info = {}
         self.internal_errors = 0        # exceptions caught inside decide (fallback used)
         from .adaptive import ResultsMemory
@@ -114,6 +122,8 @@ class ApexBot:
             profit, hands = self.results.totals(table, self.player_id)
             mu = (self.cfg.results_hands * mu + profit) / (self.cfg.results_hands + hands)
         lo, hi = self.cfg.mu_bounds
+        if self.cfg.mu_floor_hu is not None and features is not None and features.get("n_opp") == 1:
+            lo = self.cfg.mu_floor_hu
         return min(max(mu, lo), hi)
 
     def report(self):

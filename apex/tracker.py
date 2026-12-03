@@ -102,6 +102,7 @@ class HandState:
         self.raises = {}             # street -> number of bets/raises
         self.closed = False
         self.log = []
+        self.noise_events = {}       # pid -> [(class, f, width, u)] for the showdown check (E17)
 
     def rotation(self, start, stop):
         if start not in self.order:
@@ -130,8 +131,15 @@ class HandState:
 
 class Tracker:
     def __init__(self, me, models, adaptive=True, narrow=True, learn_showdowns=True, priors=None,
-                 pf_absolute=False, sigmoid_width=SIGMOID_WIDTH, adaptive_width=False):
+                 pf_absolute=False, sigmoid_width=SIGMOID_WIDTH, adaptive_width=False,
+                 learn_noise=False, noise_prior=None, noise_map=None):
         self.me = me
+        # E17 frequency map: an action a player takes often says little about his cards.
+        # noise = clip(a + b * f) per group {"pf_raise": [a, b], "post_raise": [a, b], "call": c}
+        self.noise_map = noise_map
+        # E17 bluff detector: per-opponent action noise learned from showdowns (opponents.py)
+        self.learn_noise = learn_noise
+        self.noise_prior = noise_prior
         self.sigmoid_width = sigmoid_width
         # adaptive_width: the soft cut is at most a third of the kept fraction, so a 5% range
         # is not blurred to 15% (E7).
@@ -155,7 +163,7 @@ class Tracker:
     def model(self, pid):
         m = self.models.get(pid)
         if m is None:
-            m = OpponentModel(pid, adaptive=self.adaptive, priors=self.priors)
+            m = OpponentModel(pid, adaptive=self.adaptive, priors=self.priors, noise_prior=self.noise_prior)
             self.models[pid] = m
         return m
 
@@ -297,6 +305,17 @@ class Tracker:
             if not live[combo]:
                 continue
             self.model(pid).record_showdown(combo, weights, live)
+        if self.learn_noise:
+            for pid, seat in table.seats.items():
+                events = hand.noise_events.get(pid)
+                if pid == self.me or seat.hole is None or not events:
+                    continue
+                a, b = sorted(seat.hole)
+                combo = COMBO_INDEX[(a, b)]
+                model = self.model(pid)
+                for cls, f, w, u in events:
+                    s = float(_sigmoid((u[combo] - (1.0 - f)) / w))
+                    model.record_noise(cls, f, s)
 
     # ------------------------------------------------------------------ replay
     def _diff(self, hand, table):
@@ -432,11 +451,29 @@ class Tracker:
         def width(f):
             return min(self.sigmoid_width, max(0.008, f / 3)) if self.adaptive_width else self.sigmoid_width
 
+        group = "pf" if street == "PREFLOP" else "post"
+        if self.noise_map:
+            a, b = self.noise_map[group + "_raise"]
+            raise_noise = min(max(a + b * aggression, 0.02), 0.95)
+            call_noise = self.noise_map.get("call", CALL_NOISE)
+        elif self.learn_noise:
+            raise_noise, call_noise = model.noise(group + "_raise"), model.noise(group + "_call")
+        else:
+            raise_noise, call_noise = RAISE_NOISE, CALL_NOISE
+        # caps say "he would have raised with his best hands": only as true as his raises are
+        adjusted = self.learn_noise or self.noise_map
+        cap_scale = max(1.0 - raise_noise, 0.0) / (1.0 - RAISE_NOISE) if adjusted else 1.0
         if action == "raise":
-            keep_top(weights, u, aggression, RAISE_NOISE, width(aggression))
+            keep_top(weights, u, aggression, raise_noise, width(aggression))
+            if self.learn_noise and aggression < 0.999:
+                hand.noise_events.setdefault(pid, []).append((group + "_raise", min(max(aggression, 0.01), 1.0),
+                                                              width(aggression), u))
         elif action == "call":
             cont = model.continue_probability(response, price)
-            keep_top(weights, u, cont, CALL_NOISE, width(cont))
-            cap_top(weights, u, aggression, CALL_CAP, width(aggression))
+            keep_top(weights, u, cont, call_noise, width(cont))
+            cap_top(weights, u, aggression, min(CALL_CAP * cap_scale, 1.0), width(aggression))
+            if self.learn_noise and cont < 0.999:
+                hand.noise_events.setdefault(pid, []).append((group + "_call", min(max(cont, 0.01), 1.0),
+                                                              width(cont), u))
         elif action == "check":
-            cap_top(weights, u, aggression, CHECK_CAP, width(aggression))
+            cap_top(weights, u, aggression, min(CHECK_CAP * cap_scale, 1.0), width(aggression))

@@ -17,6 +17,14 @@ New:
     distribution is mixed back into that opponent's range.
   * Simple descriptive stats (VPIP, PFR, hands seen) for logs, and to/from dict so models
     persist across matches and can be initialised from recorded data.
+  * E17 bluff detector: a learned "noise" per opponent and action class (pf_raise, pf_call,
+    post_raise, post_call). The tracker narrows a range on an action with
+        P(action | hand at percentile u) = noise * f + (1 - noise) * [u in the top f]
+    (f = the action's learned frequency). The old tracker used a fixed noise (0.10 for bets).
+    Each showdown checks the hands a player bet or called with against the range we held at
+    that moment: L(noise) = noise * f + (1 - noise) * sigmoid((u - (1 - f)) / width).
+    Bettors whose bets are independent of their cards (fold-equity bots) get noise -> 1, so
+    their bets stop narrowing the range; value bettors keep noise near 0.
 """
 
 import math
@@ -47,6 +55,17 @@ CONTINUE_PRIORS = {
     "pf_reraised": (0.33, 0.94),
     "post_reraised": (0.33, 0.98),
 }
+
+NOISE_CLASSES = ("pf_raise", "pf_call", "post_raise", "post_call")
+NOISE_GRID = np.array([0.02, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.65, 0.8, 0.95], dtype=np.float64)
+
+
+def beta_grid_prior(mean, strength):
+    """Discretized Beta(mean * strength, (1 - mean) * strength) over NOISE_GRID, as log weights."""
+    a, b = max(mean * strength, 1e-3), max((1 - mean) * strength, 1e-3)
+    logw = (a - 1) * np.log(NOISE_GRID) + (b - 1) * np.log(1 - NOISE_GRID)
+    return logw - logw.max()
+
 
 ETA_GRID = np.array([0.02, 0.08, 0.15, 0.25, 0.4, 0.6, 0.85], dtype=np.float64)
 ETA_PRIOR = np.array([0.12, 0.22, 0.22, 0.18, 0.12, 0.08, 0.06], dtype=np.float64)
@@ -122,7 +141,7 @@ class ContinueModel:
 
 
 class OpponentModel:
-    def __init__(self, player_id, adaptive=True, priors=None):
+    def __init__(self, player_id, adaptive=True, priors=None, noise_prior=None):
         self.player_id = player_id
         self.adaptive = adaptive
         agg = dict(AGGRESSION_PRIORS)
@@ -138,6 +157,10 @@ class OpponentModel:
         self.vpip = BetaFrequency(0.3, 2.0)
         self.pfr = BetaFrequency(0.12, 2.0)
         self.hands = 0
+        # E17: {class: (mean, strength)} -> log posterior over NOISE_GRID per action class
+        noise_prior = noise_prior or {}
+        self.noise_log_post = {c: beta_grid_prior(*noise_prior.get(c, (0.10, 4.0))) for c in NOISE_CLASSES}
+        self.noise_obs = {c: 0 for c in NOISE_CLASSES}
 
     # ---- learning
     def record_aggression(self, situation, raised):
@@ -163,7 +186,20 @@ class OpponentModel:
         self.eta_log_post -= self.eta_log_post.max()
         self.showdowns += 1
 
+    def record_noise(self, cls, f, s):
+        """A revealed hand after an action of class `cls`: kept share f, s = sigmoid cut value of the hand."""
+        if not self.adaptive or cls not in self.noise_log_post:
+            return
+        like = NOISE_GRID * f + (1 - NOISE_GRID) * s
+        post = self.noise_log_post[cls] + np.log(np.maximum(like, 1e-12))
+        self.noise_log_post[cls] = post - post.max()
+        self.noise_obs[cls] += 1
+
     # ---- queries
+    def noise(self, cls):
+        post = np.exp(self.noise_log_post[cls])
+        return float(np.dot(post, NOISE_GRID) / post.sum())
+
     def aggression_frequency(self, situation):
         return self.aggression[situation].mean
 
@@ -179,6 +215,7 @@ class OpponentModel:
         parts = [f"{k}={v.mean:.2f}({v.trials})" for k, v in self.aggression.items()]
         parts += [f"cont_{k}@.33={m.probability(0.33):.2f}({m.count})" for k, m in self.continuing.items()]
         parts.append(f"eta={self.eta:.2f}({self.showdowns})")
+        parts += [f"noise_{c}={self.noise(c):.2f}({self.noise_obs[c]})" for c in NOISE_CLASSES]
         return f"{self.player_id}: " + " ".join(parts)
 
     # ---- persistence
@@ -192,6 +229,7 @@ class OpponentModel:
             "vpip": [self.vpip.hits, self.vpip.trials],
             "pfr": [self.pfr.hits, self.pfr.trials],
             "hands": self.hands,
+            "noise": {c: [self.noise_log_post[c].tolist(), self.noise_obs[c]] for c in NOISE_CLASSES},
         }
 
     @classmethod
@@ -216,4 +254,8 @@ class OpponentModel:
             if name in d:
                 getattr(m, name).hits, getattr(m, name).trials = d[name]
         m.hands = d.get("hands", 0)
+        for c, (log_post, n) in d.get("noise", {}).items():   # absent before E17
+            if c in m.noise_log_post and len(log_post) == len(NOISE_GRID):
+                m.noise_log_post[c] = np.array(log_post, dtype=np.float64)
+                m.noise_obs[c] = n
         return m

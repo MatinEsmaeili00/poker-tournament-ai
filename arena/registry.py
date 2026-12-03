@@ -18,6 +18,8 @@ def _load():
     except ImportError as error:
         if "extra_bots" not in str(error):
             raise
+    from .challenger import factories          # the CSC 4444 challenger, if a checkout exists
+    _REGISTRY.update(factories())
 
 
 def names():
@@ -44,7 +46,11 @@ def make_bot(name, player_id, seed=None):
             model = json.loads(open(mu_path).read())
             overrides["mu_model"] = {"intercept": model["intercept"] * scale,
                                      "coef": {k: v * scale for k, v in model["coef"].items()}}
-        cfg = replace(load_final_config(), **overrides)
+        base = load_final_config(overrides.pop("config_path", None))
+        params = overrides.pop("params", None)        # decision Params overrides, e.g. {"raise_margin": 0}
+        if params:
+            overrides["params"] = replace(base.params, **params)
+        cfg = replace(base, **overrides)
         return ApexArena(player_id, seed, config=cfg, strategy=name)
     if name.startswith("apex:"):
         from apex.tunable import from_name
