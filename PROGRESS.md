@@ -778,6 +778,24 @@ Apex's postflop bets with real equity below 0.33 are 24% of its bets (3.2 per 10
 without a showdown only 28% of the time (V2 folds to 39%, the challenger to 23%, v1 to none of 59). And
 Apex believed it had 0.41 equity in those spots: most of them are not deliberate bluffs but misreads.
 
+**Wrong bluffs** (`results/e17/run_wrong_bluffs.sh`, seed 9741, 300 matches each, `results/e17/bluff/wrong_*.md`):
+the same bets split by what Apex believed when it bet:
+
+| our bets with real equity < 0.33 | class table, live bot | class table, E17c | heads-up v1, live bot | heads-up v1, E17c |
+|---|---|---|---|---|
+| deliberate bluff (believed < 0.33): n, won without showdown, mean hand | 295, 35%, −155 | 362, 45%, −93 | 152, 6%, −35 | 141, 2%, −49 |
+| "wrong bluff": believed it was value (≥ 0.50): n, won w/o showdown, mean hand | 252, 10%, **−272** | 180, 9%, **−484** | 270, 0%, −132 | 237, 0%, **−212** |
+
+The costly bets are not the bluffs Apex means to make, but value bets into better hands. Deliberate
+bluffs win the pot a third of the time on the class table, and more often with the bluff read (45%),
+but never against v1 (it does not fold). Facing bets, the bluff read fixes the class-table misread
+(believed vs real equity 0.30 vs 0.44 → 0.41 vs 0.43; chips given up by folds 803 → 362 per 100 hands,
+lost by calls 129 → 487). Heads-up against v1 it makes Apex too optimistic: believed 0.37 vs real 0.26
+(live bot 0.29 vs 0.26), 41% of its calls are bad (25%), calls lose 365 chips per 100 hands (150). v1's
+"noisy" bets are draws, not random hands. The bluff read spreads a bettor's range uniformly over all
+hands, which suits fold-equity bots (they bet air) but overrates our equity against semi-bluffers.
+Possible next step (not done): a noise component shaped like draws instead of uniform.
+
 ## Failures and lessons
 
 - **uint32 overflow in the first Apex build** (`np.where(cont, opp_scores, -1)`): every decision raised,
