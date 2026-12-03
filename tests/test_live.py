@@ -21,3 +21,13 @@ def test_live_matches_with_restart():
     assert report["apex_server_timeouts"] == 0
     assert report["apex_decisions"] > 0
     assert report["apex_latency_ms"]["max"] < 3000
+    # every finished game is recorded (logs/games-<ID>.jsonl) and reviewed (logs/reviews/)
+    assert report["games_recorded"] == 2
+    import time
+    reviews = Path(report["log_dir"]) / "reviews"
+    for _ in range(60):
+        if reviews.exists() and len(list(reviews.glob("*.md"))) >= 2:
+            break
+        time.sleep(0.5)
+    texts = [f.read_text() for f in reviews.glob("*.md")]
+    assert len(texts) >= 2 and all(t.startswith("# Game review") for t in texts)

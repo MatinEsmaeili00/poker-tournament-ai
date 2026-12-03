@@ -121,3 +121,75 @@ def test_final_config_decides_with_adaptive_mu():
     if cfg.tournament and cfg.adaptive_mu:
         lo, hi = cfg.mu_bounds
         assert lo <= bot.utility.mu_me <= hi
+
+
+def test_bluff_read_noise_learning_and_persistence():
+    from apex.opponents import NOISE_GRID
+    m = OpponentModel("x")
+    start = m.noise("post_raise")
+    for _ in range(12):                      # bets shown down with hands far below the cut
+        m.record_noise("post_raise", 0.3, 0.0)
+    assert m.noise("post_raise") > 0.5 > start
+    honest = OpponentModel("y")
+    for _ in range(12):
+        honest.record_noise("post_raise", 0.3, 1.0)
+    assert honest.noise("post_raise") <= start
+    back = OpponentModel.from_dict(m.to_dict())
+    assert abs(back.noise("post_raise") - m.noise("post_raise")) < 1e-9 and len(NOISE_GRID) > 5
+
+
+def test_noise_map_keeps_more_of_a_frequent_bettors_range():
+    import numpy as np
+    from apex.tracker import keep_top
+    u = np.linspace(0, 1, 1326, dtype=np.float32)
+    narrow, wide = np.ones(1326, np.float32), np.ones(1326, np.float32)
+    keep_top(narrow, u, 0.35, 0.10)
+    keep_top(wide, u, 0.35, min(-0.1 + 3.3 * 0.35, 0.95))
+    weak = u < 0.5
+    assert wide[weak].sum() / wide.sum() > 3 * narrow[weak].sum() / narrow.sum()
+
+
+def test_heads_up_floor():
+    cfg = replace(Config(), tournament=True, mu_me=26.0, adaptive_mu=True,
+                  mu_model={"intercept": -50.0, "coef": {}}, mu_bounds=(26.0, 150.0), mu_floor_hu=5.0)
+    bot = ApexBot("me", config=cfg)
+    assert bot.table_mu(bot.observe(payload(ids=("me", "a")))) == 5.0        # one opponent left
+    assert bot.table_mu(bot.observe(payload(hand=2, ids=("me", "a", "b")))) == 26.0
+
+
+def test_postmortem_reviews_an_arena_recording(tmp_path):
+    import random
+    from arena.match import MatchConfig, MatchRunner
+    from arena.recorder import Recorder
+    from arena.registry import make_bot
+    from train.postmortem import review_game, split_games
+    random.seed(3)
+    hero = Recorder(make_bot("apex_final", "S0", seed=1), tmp_path / "g.jsonl.gz")
+    runner = MatchRunner([hero, make_bot("maniac", "S1", seed=2), make_bot("calling_station", "S2", seed=3)],
+                         MatchConfig(max_hands=30))
+    runner.play(11)
+    hero.close()
+    games = list(split_games(tmp_path / "g.jsonl.gz"))
+    assert len(games) == 1 and games[0][0] == "S0"
+    r = review_game(*games[0])
+    assert r["text"].startswith("# Game review") and "Where our chips went" in r["text"]
+
+
+def test_gamebook_records_a_finished_game(tmp_path):
+    from apex.gamebook import GameBook
+    book = GameBook("me", tmp_path, tmp_path / "me-1.jsonl")
+    book.review = lambda game: None
+    bot = ApexBot("me", config=replace(Config(), tournament=True))
+    bot.observe(payload())
+    p = payload(hand=15, stacks={"me": 2000, "a": 1000, "b": 0})
+    p.update(match_complete=True, hands_completed=15)
+    rec = book.observe(p, bot)
+    assert rec["won"] and rec["place"] == 1 and book.observe(p, bot) is None     # once per game
+    p2 = payload(hand=1)
+    p2.update(hands_completed=0)
+    book.observe(p2, bot)                                                         # Restart
+    p3 = payload(hand=15, stacks={"me": 0, "a": 3000, "b": 0})
+    p3.update(match_complete=True, hands_completed=15)
+    rec = book.observe(p3, bot)
+    assert rec["busted"] and not rec["won"]
+    assert len((tmp_path / "games-me.jsonl").read_text().splitlines()) == 2

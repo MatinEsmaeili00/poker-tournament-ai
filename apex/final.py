@@ -19,8 +19,12 @@ DEFAULT_PATH = ROOT / "models" / "final_config.json"
 
 def load_final_config(path=None):
     path = Path(path) if path else DEFAULT_PATH
+    if not path.is_absolute() and not path.exists():
+        path = ROOT / path
     cfg = Config()
     if not path.exists():
+        if path != DEFAULT_PATH:          # a named config that is missing is an error, not the defaults
+            raise FileNotFoundError(path)
         return cfg
     data = json.loads(path.read_text())
     known = {f.name for f in fields(Config)}

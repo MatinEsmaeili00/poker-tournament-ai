@@ -76,6 +76,9 @@ EXTRA = {
     "apex_adaptive": _from_file("models/adaptive_config.json", "apex_adaptive"),  # E15 candidate
     "apex_adaptive2": _from_file("models/adaptive_config2.json", "apex_adaptive2"),  # E15b: mu floor 26.5
     "apex_adaptive_mem": _from_file("models/adaptive_config.json", "apex_adaptive_mem", results_hands=300.0),
+    "apex_e15b": _from_file("models/adaptive_config2.json", "apex_e15b"),               # = live bot before E17
+    "apex_e17": _from_file("models/e17_config.json", "apex_e17"),                       # E17 bluff read (tuned)
+    "apex_e17_sd": _from_file("models/e17_config.json", "apex_e17_sd", learn_noise=True),  # + showdown correction
     "apex": apex_variant("apex"),                      # current defaults (= best known)
     "apex_v0": apex_variant("apex_v0", **_V0),         # E3 "apex"
     "apex_port": apex_variant("apex_port", samples=400, learn_showdowns=False,

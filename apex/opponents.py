@@ -159,7 +159,8 @@ class OpponentModel:
         self.hands = 0
         # E17: {class: (mean, strength)} -> log posterior over NOISE_GRID per action class
         noise_prior = noise_prior or {}
-        self.noise_log_post = {c: beta_grid_prior(*noise_prior.get(c, (0.10, 4.0))) for c in NOISE_CLASSES}
+        self.noise_prior = {c: beta_grid_prior(*noise_prior.get(c, (0.10, 4.0))) for c in NOISE_CLASSES}
+        self.noise_loglik = {c: np.zeros(len(NOISE_GRID)) for c in NOISE_CLASSES}   # showdown evidence
         self.noise_obs = {c: 0 for c in NOISE_CLASSES}
 
     # ---- learning
@@ -188,16 +189,19 @@ class OpponentModel:
 
     def record_noise(self, cls, f, s):
         """A revealed hand after an action of class `cls`: kept share f, s = sigmoid cut value of the hand."""
-        if not self.adaptive or cls not in self.noise_log_post:
+        if not self.adaptive or cls not in self.noise_loglik:
             return
         like = NOISE_GRID * f + (1 - NOISE_GRID) * s
-        post = self.noise_log_post[cls] + np.log(np.maximum(like, 1e-12))
-        self.noise_log_post[cls] = post - post.max()
+        ll = self.noise_loglik[cls] + np.log(np.maximum(like, 1e-12))
+        self.noise_loglik[cls] = ll - ll.max()
         self.noise_obs[cls] += 1
 
     # ---- queries
-    def noise(self, cls):
-        post = np.exp(self.noise_log_post[cls])
+    def noise(self, cls, prior=None):
+        """Posterior mean of the action noise: showdown evidence x prior (log weights over NOISE_GRID;
+        default the fixed noise_prior; the tracker passes one centred on the frequency map)."""
+        log_post = (self.noise_prior[cls] if prior is None else prior) + self.noise_loglik[cls]
+        post = np.exp(log_post - log_post.max())
         return float(np.dot(post, NOISE_GRID) / post.sum())
 
     def aggression_frequency(self, situation):
@@ -229,7 +233,7 @@ class OpponentModel:
             "vpip": [self.vpip.hits, self.vpip.trials],
             "pfr": [self.pfr.hits, self.pfr.trials],
             "hands": self.hands,
-            "noise": {c: [self.noise_log_post[c].tolist(), self.noise_obs[c]] for c in NOISE_CLASSES},
+            "noise": {c: [self.noise_loglik[c].tolist(), self.noise_obs[c]] for c in NOISE_CLASSES},
         }
 
     @classmethod
@@ -254,8 +258,8 @@ class OpponentModel:
             if name in d:
                 getattr(m, name).hits, getattr(m, name).trials = d[name]
         m.hands = d.get("hands", 0)
-        for c, (log_post, n) in d.get("noise", {}).items():   # absent before E17
-            if c in m.noise_log_post and len(log_post) == len(NOISE_GRID):
-                m.noise_log_post[c] = np.array(log_post, dtype=np.float64)
+        for c, (loglik, n) in d.get("noise", {}).items():   # absent before E17
+            if c in m.noise_loglik and len(loglik) == len(NOISE_GRID):
+                m.noise_loglik[c] = np.array(loglik, dtype=np.float64)
                 m.noise_obs[c] = n
         return m

@@ -119,6 +119,7 @@ def main(argv=None):
                                            "--player-id", f"opp{i + 1}-{strategy}", "--url", url, "--seed", str(i)],
                                           cwd=ROOT))
         results = asyncio.run(observe_matches(url, 1 + len(a.opponents.split(",")), a.matches, a.timeout))
+        time.sleep(2.0)            # let the clients finish handling the last state (game records)
     finally:
         for p in procs:
             p.terminate()
@@ -130,7 +131,7 @@ def main(argv=None):
                 p.kill()
 
     sent, rejected, late = [], 0, 0
-    for f in logs.glob("*.jsonl"):
+    for f in logs.glob("apex-hero-2*.jsonl"):          # the client's message logs (not games-*.jsonl)
         for line in f.read_text().splitlines():
             rec = json.loads(line)
             if rec["type"] == "sent":
@@ -145,6 +146,8 @@ def main(argv=None):
         "apex_latency_ms": {"mean": round(sum(sent) / max(len(sent), 1), 2),
                             "p99": sent[int(0.99 * (len(sent) - 1))] if sent else None, "max": sent[-1] if sent else None},
         "apex_rejected": rejected, "apex_server_timeouts": hero_timeouts, "log_dir": str(logs),
+        "games_recorded": len((logs / "games-apex-hero.jsonl").read_text().splitlines())
+        if (logs / "games-apex-hero.jsonl").exists() else 0,
     }, indent=1))
 
 

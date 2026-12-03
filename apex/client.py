@@ -11,8 +11,9 @@ Design goals, in order:
 3. Never waste a turn. A rejected action is followed at once by a safe action instead of
    waiting for the server's 5 s timer.
 4. Remember. Every message is appended to a JSONL log (the "recorded match data" format used
-   by train/learn_from_logs.py), and opponent models are saved after every hand so a restart
-   of this process keeps what was learned.
+   by train/replay.py), opponent models are saved after every hand so a restart of this
+   process keeps what was learned, and every finished game gets a record in
+   logs/games-<ID>.jsonl plus a post-game review in logs/reviews/ (apex/gamebook.py).
 """
 
 import asyncio
@@ -50,7 +51,10 @@ class Client:
         self.log_dir = Path(log_dir)
         self.log_dir.mkdir(parents=True, exist_ok=True)
         stamp = time.strftime("%Y%m%d-%H%M%S")
-        self.log_file = open(self.log_dir / f"{player_id}-{stamp}.jsonl", "a", buffering=1)
+        self.log_path = self.log_dir / f"{player_id}-{stamp}.jsonl"
+        self.log_file = open(self.log_path, "a", buffering=1)
+        from .gamebook import GameBook
+        self.gamebook = GameBook(player_id, self.log_dir, self.log_path)
         self.last_turn = None
         self.pending = False
         self.last_payload = None
@@ -187,6 +191,15 @@ class Client:
         except Exception as error:
             log.warning("observe failed: %r", error)
             table = read_table(payload)
+        try:
+            game = self.gamebook.observe(payload, self.bot)
+            if game is not None:
+                self._save_models()
+                log.info("game %d finished: %s with %d chips (place %d) -> %s, review in %s/reviews/",
+                         self.gamebook.games, "WON" if game["won"] else "lost", game["our_chips"], game["place"],
+                         self.gamebook.path, self.log_dir)
+        except Exception as error:
+            log.warning("game book failed: %r", error)
         if table.hand_number != self.last_hand_saved and table.phase == "WAITING":
             self.last_hand_saved = table.hand_number
             self._save_models()

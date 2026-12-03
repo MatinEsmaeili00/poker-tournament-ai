@@ -132,11 +132,14 @@ class HandState:
 class Tracker:
     def __init__(self, me, models, adaptive=True, narrow=True, learn_showdowns=True, priors=None,
                  pf_absolute=False, sigmoid_width=SIGMOID_WIDTH, adaptive_width=False,
-                 learn_noise=False, noise_prior=None, noise_map=None):
+                 learn_noise=False, noise_prior=None, noise_map=None, noise_strength=8.0):
         self.me = me
         # E17 frequency map: an action a player takes often says little about his cards.
         # noise = clip(a + b * f) per group {"pf_raise": [a, b], "post_raise": [a, b], "call": c}
         self.noise_map = noise_map
+        # with both: the map's value is the prior mean (worth noise_strength observations) and
+        # showdowns correct it ("he showed a bluff after betting")
+        self.noise_strength = noise_strength
         # E17 bluff detector: per-opponent action noise learned from showdowns (opponents.py)
         self.learn_noise = learn_noise
         self.noise_prior = noise_prior
@@ -456,6 +459,10 @@ class Tracker:
             a, b = self.noise_map[group + "_raise"]
             raise_noise = min(max(a + b * aggression, 0.02), 0.95)
             call_noise = self.noise_map.get("call", CALL_NOISE)
+            if self.learn_noise:
+                from .opponents import beta_grid_prior
+                raise_noise = model.noise(group + "_raise", beta_grid_prior(raise_noise, self.noise_strength))
+                call_noise = model.noise(group + "_call", beta_grid_prior(call_noise, self.noise_strength))
         elif self.learn_noise:
             raise_noise, call_noise = model.noise(group + "_raise"), model.noise(group + "_call")
         else:

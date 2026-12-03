@@ -60,6 +60,7 @@ class Config:
     noise_prior: dict | None = None  # {"post_raise": [mean, strength], ...}; default (0.10, 4) each
     mu_floor_hu: float | None = None
     noise_map: dict | None = None    # {"pf_raise": [a, b], "post_raise": [a, b], "call": c}
+    noise_strength: float = 8.0      # map + learn_noise: weight of the map's value vs showdowns
 
 
 _PUSHFOLD = {}
@@ -91,7 +92,7 @@ class ApexBot:
                                learn_showdowns=self.cfg.learn_showdowns, priors=self.cfg.priors,
                                pf_absolute=self.cfg.pf_absolute, adaptive_width=self.cfg.adaptive_width,
                                learn_noise=self.cfg.learn_noise, noise_prior=self.cfg.noise_prior,
-                               noise_map=self.cfg.noise_map)
+                               noise_map=self.cfg.noise_map, noise_strength=self.cfg.noise_strength)
         self.last_info = {}
         self.internal_errors = 0        # exceptions caught inside decide (fallback used)
         from .adaptive import ResultsMemory

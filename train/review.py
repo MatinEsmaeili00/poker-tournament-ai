@@ -4,8 +4,9 @@ results per table (the files the live client writes after every hand).
 
     python -m train.review models/opponents-group-7.json
 
-For each opponent: hands observed, the style numbers the bot decides with (apex/adaptive.py)
-and a descriptive label. The label is for people; the bot itself uses the continuous numbers
+For each opponent: hands observed, the style numbers the bot decides with (apex/adaptive.py),
+the bluff read (E17: 0 = his bets mean strength, 1 = his bets say nothing about his cards; with
+the number of showdowns it learned from) and a descriptive label. The label is for people; the bot itself uses the continuous numbers
 (its decisions are an expected-value best response to each opponent's model, not a lookup by
 label). Also prints the risk attitude the adaptive bot would use against the whole set.
 """
@@ -44,21 +45,27 @@ def main(argv=None):
     a = ap.parse_args(argv)
     data = json.loads(Path(a.models).read_text())
     models = {pid: OpponentModel.from_dict(d) for pid, d in data.items()}
-    print(f"{'opponent':<20} {'hands':>5} " + " ".join(f"{k:>6}" for k in FEATURES) + "  style")
+    from apex.bot import ApexBot
+    from apex.final import load_final_config
+    from apex.gamebook import bet_noise
+    cfg = load_final_config(a.config)
+    bot = ApexBot("review", config=cfg)
+    print(f"{'opponent':<20} {'hands':>5} " + " ".join(f"{k:>6}" for k in FEATURES)
+          + f" {'bluff pf':>8} {'bluff post':>10} {'showdowns':>9}  style")
     rows = []
     for pid, m in sorted(models.items()):
         f = opponent_features(m)
         rows.append(f)
         hands = m.hands or m.vpip.trials
-        print(f"{pid[:20]:<20} {hands:>5} " + " ".join(f"{f[k]:>6.2f}" for k in FEATURES) + f"  {style(f)}")
+        shown = sum(m.noise_obs.values())
+        print(f"{pid[:20]:<20} {hands:>5} " + " ".join(f"{f[k]:>6.2f}" for k in FEATURES)
+              + f" {bet_noise(bot, m, 'pf'):>8.2f} {bet_noise(bot, m, 'post'):>10.2f} {shown:>9}  {style(f)}")
     results = Path(a.models).with_name(Path(a.models).stem + ".results.json")
     if results.exists():
         print("\nour results per table (finished matches):")
         for key, (profit, hands) in json.loads(results.read_text()).items():
             rate = profit / hands if hands else 0.0
             print(f"  vs {key}: {profit:+d} chips in {hands} hands ({rate:+.1f} chips/hand)")
-    from apex.final import load_final_config
-    cfg = load_final_config(a.config)
     if rows and cfg.adaptive_mu and cfg.mu_model:
         from apex.adaptive import feature_mu
         mean = {k: sum(r[k] for r in rows) / len(rows) for k in FEATURES}

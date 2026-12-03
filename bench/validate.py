@@ -7,6 +7,9 @@ Fields (new seed range, never used before):
   mixed     existing bots + every generated family (train and test)
   series    'mixed', but 5 consecutive matches with the same opponents (instructor restarts):
             tests memory of opponents across matches
+  live      the CSC 4444 class table (challenger, V2, v1, nit, maniac), fixed lineup (E17)
+  live_series  the same table, 5 consecutive matches (models kept, as on the live server)
+  classmix  'mixed' + the challenger (needs its checkout, arena/challenger.py)
 
 Every hero plays the identical matches (same lineups, seats, decks), so the comparison is paired.
 
@@ -24,7 +27,12 @@ FIELDS = {
     "legacy": "v1,v2,rangeev,calling_station,fold_bot,maniac,mirror,mirror_loose,mirror_tight,nit,random_bot,stab_bot",
     "mixed": ("v1,v2,rangeev,calling_station,fold_bot,maniac,mirror,mirror_loose,mirror_tight,nit,random_bot,"
               "stab_bot,gen_eq,gen_chart,gen_shove,gen_lag,gen_passive,gen_eq1,gen_tilt"),
+    "live": "gavin,v2,v1,nit,maniac",
+    "classmix": ("v1,v2,rangeev,calling_station,fold_bot,maniac,mirror,mirror_loose,mirror_tight,nit,random_bot,"
+                 "stab_bot,gen_eq,gen_chart,gen_shove,gen_lag,gen_passive,gen_eq1,gen_tilt,gavin"),
 }
+# field -> (opponent list, --field (fixed lineup) instead of --pool, series length)
+LAYOUT = {"series": ("mixed", False, 5), "live": ("live", True, 1), "live_series": ("live", True, 5)}
 
 
 def main():
@@ -39,14 +47,15 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     table = {}
     for field in a.fields.split(","):
-        pool = FIELDS["mixed" if field == "series" else field]
+        name, fixed, series = LAYOUT.get(field, (field, False, 1))
+        pool = FIELDS[name]
         for hero in a.heroes.split(","):
             path = out / f"{field}__{hero}.json"
             if not path.exists():
-                cmd = [sys.executable, "-m", "arena.tournament", "--hero", hero, "--pool", pool,
+                cmd = [sys.executable, "-m", "arena.tournament", "--hero", hero, "--field" if fixed else "--pool", pool,
                        "--matches", str(a.matches), "--seed", str(a.seed), "--out", str(path)]
-                if field == "series":
-                    cmd += ["--series", "5"]
+                if series > 1:
+                    cmd += ["--series", str(series)]
                 subprocess.run(cmd, check=True, capture_output=True)
             rows = json.loads(path.read_text())["summary"]
             r = next(x for x in rows if x["strategy"] == f"{hero} (hero)")

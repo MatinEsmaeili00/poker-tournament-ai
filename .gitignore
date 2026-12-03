@@ -21,6 +21,8 @@ data/raw/
 data/hf/
 data/opponents/
 results/raw/
+# live game logs, game records and reviews describe other teams' bots: keep private
+logs/
 *.log
 .env
 *.pt
@@ -48,3 +50,6 @@ results/e15/validation/*.matches.json
 results/e15/vs_each/*.matches.json
 results/e15/validation2/*.matches.json
 results/e15/vs_each2/*.matches.json
+results/e17/*.matches.json
+results/e17/validation/*.matches.json
+results/e17/tune/*.tmp
