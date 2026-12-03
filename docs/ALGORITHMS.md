@@ -67,6 +67,19 @@ Corrections found by measurement (E7, the nit leak — 7% → 41% win rate vs 5 
 Hand order: preflop by all-in equity vs a random hand; postflop by made-hand percentile on the
 board plus flush/straight-draw bonuses (Rust `board_strength`).
 
+**The bluff read (E17).** The noise floor is not fixed any more. Measured with the real cards, bots that
+bet or raise often (V2, the challenger, random and "stab" bots) do it with nearly random hands, and bots
+that bet rarely (nit, v1) do it with strong ones. So the noise of each opponent's raise depends on how
+often HE raises in that situation, f (learned every hand):
+
+    P(raise | hand at percentile u) = noise * f + (1 - noise) * [u in the top f],   noise = clip(a + b*f)
+
+with separate (a, b) preflop and postflop, trained by CMA-ES (`train/tune_noise.py`). If his raises are
+random, his checks and calls do not deny strong hands either, so their caps shrink by (1 - noise).
+Optionally (`learn_noise`) every showdown corrects it: the hands he bet with are checked against the
+range held at that moment, L(noise) = noise*f + (1 - noise)*[hand in the top f], with the frequency read
+as the prior (worth `noise_strength` showdowns).
+
 ## 4. Monte Carlo showdowns (Rust core)
 
 `apex_core.simulate` deals each opponent a hand from his weighted range (whole-tuple rejection

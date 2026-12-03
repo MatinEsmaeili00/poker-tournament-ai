@@ -31,7 +31,7 @@ $PY -m apex --player-id group-7 --name "Group 7" --url ws://SERVER_HOST:8000/ws 
 |---|---|---|
 | `--budget` | 3.0 | hard seconds per turn before a safe action is sent (server limit 5) |
 | `--models` | models/opponents.json | opponent models, loaded at start and saved after every hand |
-| `--logs` | logs/ | JSONL of every message (input for learning, §5) |
+| `--logs` | logs/ | JSONL of every message (input for learning, §5), plus `games-ID.jsonl` (one record per finished game) and `reviews/` (an automatic review of every game) |
 | `--chip-ev` | off | disable the tournament utility |
 | `--samples` | 2000 | Monte Carlo samples per decision |
 
@@ -55,7 +55,15 @@ $PY -m bench.vs_each --heroes apex,v2 --matches 200
 $PY -m bench.analyze_hero --hero apex --pool nit --matches 100
 # languages: Python vs Rust vs C++ vs CUDA
 $PY bench/languages.py
+# E17 why it loses: every hero decision judged against the opponents' REAL cards (arena only)
+$PY -m bench.leaks --hero apex_final --field gavin --players 2 --matches 400 --out results/e17/leaks_hu_gavin
+# E17 how much each opponent's bets say about his cards (implied noise per bot type)
+$PY -m bench.bet_honesty --pool v1,v2,gavin,nit,maniac --players 6 --matches 300
 ```
+
+The CSC 4444 challenger can be seated as `gavin` (and `gavin_orig`) if a checkout of
+GavinCouch/csc4444-poker-challenger is found at `$CHALLENGER_DIR`, `../csc4444-poker-challenger` or
+`../repos/csc4444-poker-challenger` (its code is loaded from there, never copied; it needs a C compiler).
 
 Bot names: legacy `v1 v2 rangeev calling_station fold_bot maniac mirror mirror_loose mirror_tight nit
 random_bot stab_bot`; generated `gen_eq gen_chart gen_shove` (train) and `gen_lag gen_passive gen_eq1
@@ -89,6 +97,12 @@ $PY -m train.tune_mu --generations 8 --popsize 8 --matches 300 --start "$(cat re
     --out results/e15/tune
 ```
 
+```bash
+# E17: CMA-ES on the bluff read, heads-up risk floor and our own raise margin (half mixed six-seat
+# tables, a quarter the class table, a quarter heads-up; held-out families never used)
+$PY -m train.tune_noise --generations 10 --popsize 8 --matches 480 --out results/e17/tune
+```
+
 Any configuration file can be seated in the arena: `apex_final` (models/final_config.json),
 `apex_v1` (E10 config), `apex_adaptive` (models/adaptive_config.json), or the final config with
 overrides: `'apex_final:{"mu_me":80}'`, `'apex_final:{"priors_path":"models/priors_hf_bots.json"}'`.
@@ -103,9 +117,16 @@ Any JSONL where each line is a server state message works — the live client's 
 $PY -m train.replay logs/*.jsonl --out models/opponents.json
 # population priors (empirical Bayes) for opponents never seen before
 $PY -m train.fit_priors logs/*.jsonl --out models/priors.json
-# what the bot has learned: every opponent's style numbers and label, our results per table
+# what the bot has learned: every opponent's style numbers, bluff read and label, our results per table
 $PY -m train.review models/opponents-YOUR-ID.json
+# why a game was won or lost (written automatically after every live game to logs/reviews/)
+$PY -m train.postmortem logs/YOUR-ID-*.jsonl --out logs/reviews
+$PY -m train.postmortem logs/YOUR-ID-20261203-140000.jsonl --game 2      # one game
 ```
+
+Every finished live game is recorded in `logs/games-YOUR-ID.jsonl` (one JSON line: players, final
+chips, place, won/busted, and the bot's read of every opponent). Keep `logs/` private: it describes
+other teams' bots (git-ignored).
 
 Hugging Face data (both measured as harmful as priors, see docs/LEARNING.md §4):
 

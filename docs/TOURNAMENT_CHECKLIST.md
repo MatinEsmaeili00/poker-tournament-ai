@@ -25,6 +25,10 @@
 - `logs/YOUR-ID-*.jsonl` contains every message; opponent models are saved automatically to
   `models/opponents-YOUR-ID.json` after every hand and reloaded on restart (our own results per
   table go to `models/opponents-YOUR-ID.results.json`).
-- See what the bot learned about each opponent and which risk attitude it will use against them:
+- Every finished game is recorded automatically: one line in `logs/games-YOUR-ID.jsonl` (players,
+  final chips, place, won or lost, the bot's read of each opponent) and a review in
+  `logs/reviews/YOUR-ID-<time>-gameN.md` (where the chips went, our folds to each opponent's bets, the
+  bluffs each opponent showed, the biggest losing hands). The log line `game N finished: ...` says so.
+- See what the bot learned about each opponent (style, bluff read) and which risk attitude it will use:
   `python -m train.review models/opponents-YOUR-ID.json`
 - These files describe other teams' bots: keep them private (they are git-ignored).

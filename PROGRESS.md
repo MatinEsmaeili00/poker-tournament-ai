@@ -80,6 +80,19 @@ the correct technique; can it learn from Hugging Face?")
 - [x] Held-out validation of the adaptive bot vs the fixed-μ bot (paired, new seeds): E15b
 - [x] Final validation vs V2/RangeEV/team v1 (seeds 9001, as before), live test, docs (`docs/LEARNING.md`)
 
+### Phase 8 — why it still loses, and record every game (request of 2026-12-02: "the bot is still
+losing, figure out why; every time it plays a game it needs to record that game and make it better";
+"make our bot bluff and figure out the wrong bluff, does that help?")
+- [x] Seat the CSC 4444 challenger in the arena (loaded from its checkout, code not copied: `arena/challenger.py`)
+- [x] E17 diagnosis with the real cards (`bench/leaks.py`): every decision judged against the hands the
+  opponents actually held → Apex reads frequent bettors' bets as strength (believed equity 0.33, real 0.51)
+- [x] E17 measurement of each bot type's bet honesty: frequent bettors bet nearly random hands
+- [x] Bluff read: noise of a bet = function of how often that player bets (`noise_map`), optional
+  showdown correction (`learn_noise`); risk floor only while 2+ opponents remain (`mu_floor_hu`)
+- [x] Record every game: game book `logs/games-ID.jsonl` + automatic review `logs/reviews/` (`train/postmortem.py`)
+- [ ] CMA-ES training of the bluff read, heads-up floor and our own bluffing (`train/tune_noise.py`)
+- [ ] Pre-registered validation on new seeds (class table, held-out families, heads-up) → adopt or reject
+
 ## Experiments and results
 
 All tournament numbers: official engine (`0382d60`), 6 players, 1000 chips, 10/20, 100 hands,
@@ -553,6 +566,82 @@ V2, gen_eq; instructor Start + Restart): 3 matches, **2 wins**, 344 decisions, l
 labels the opponents correctly (nit, maniac, calling station, loose equity bot). The results memory
 file was written and reloaded. All 54 tests pass (incl. the real-server test).
 
+### E17 — why Apex still loses: it reads bluffs as value (diagnosis with the real cards)
+
+Benchmarks by the user (`apex-vs-challenger`, `poker-bots-compared`) showed Apex losing to the CSC 4444
+challenger (heads-up 28% vs 72%; six seats 23.5% vs 34.6%) and to V2 heads-up (18%). `bench/leaks.py`
+replays matches and judges every Apex decision against the opponents' REAL cards (visible in the
+arena only; the bot never sees them). 400 matches per row, `results/e17/leaks_*.md`:
+
+| table | Apex win | chips/100 hands at showdown / without | facing a postflop bet: fold | believed equity | **real equity** |
+|---|---:|---:|---:|---:|---:|
+| heads-up vs challenger | 24.0% | +207 / −530 | 63% | 0.33 | **0.51** |
+| heads-up vs V2 | 18.8% | +442 / −2064 | 68% | 0.34 | **0.52** |
+| heads-up vs v1 | 83.8% | +4100 / −1520 | 78% | 0.30 | 0.27 |
+| heads-up vs nit | 99.5% | −60 / +1190 | 70% | 0.34 | 0.25 |
+| class table (challenger, V2, v1, nit, maniac) | 22.2% | +832 / −449 | 69% | 0.30 | **0.45** |
+| training pool (15 types) | 55.0% | +2250 / −65 | 74% | 0.30 | 0.36 |
+
+When V2 or the challenger bets, Apex thinks it has a third of the pot when it really has half, and folds
+hands that were ahead. Against value bettors (v1, nit) its read is right (slightly optimistic). On the
+river against the challenger it folded hands with 76% real equity to small bets.
+
+**Why** (`bench/bet_honesty.py`: for each opponent action, where his real hand sat in the range Apex held):
+the tracker assumes a bet comes from the top f of the bettor's range plus 10% noise (`RAISE_NOISE`). For
+each bot type, the share of bets from below that cut, converted to the noise it implies:
+
+| bettor (six seats, 300 matches) | bets when first to act, f | implied noise | mean percentile of his real hand |
+|---|---:|---:|---:|
+| stab_bot, random_bot, rangeev | 0.29–0.43 | 0.91–1.24 | 0.32–0.45 |
+| **V2** | 0.30 | **0.89** | 0.48 |
+| **challenger** | 0.27 | **0.82** | 0.54 |
+| gen_lag | 0.34 | 0.81 | 0.55 |
+| gen_eq, gen_eq1, gen_chart, gen_tilt | 0.20–0.26 | 0.46–0.59 | 0.71–0.75 |
+| v1, mirror family | 0.11–0.18 | 0.37–0.51 | 0.80–0.89 |
+| nit (preflop raises) | 0.09 | 0.07 | 0.97 |
+
+Frequent bettors (fold-equity bots: they bet whenever folds pay, whatever their cards) bet nearly random
+hands; rare bettors bet strong ones. Preflop raises show the same pattern (V2 raises 52% of first-in spots
+with noise 0.90; nit 9% with 0.07). A fixed noise cannot fit both: heads-up, a strong fixed noise
+(0.9 postflop) lifts Apex from 25.5% to 46.0% vs the challenger and from 22.2% to 43.2% vs V2, but drops
+it from 82.5% to 61.3% vs v1 (400 matches each).
+
+**Fix: the bluff read.** The noise of each opponent's raise is a function of how often HE makes that
+raise, learned every hand: `noise = clip(a + b·f, 0.02, 0.95)` preflop and postflop (`noise_map`);
+caps on checks and calls shrink by the same factor (if his raises are random, a check does not deny a
+strong hand). Hand-set start (a, b) = (−0.1, 3.3) postflop, (0, 1.6) preflop:
+
+| (400 matches each, same seeds) | live bot | + bluff read |
+|---|---:|---:|
+| heads-up vs challenger | 25.5% | **43.8%** |
+| heads-up vs V2 | 22.2% | **44.5%** |
+| heads-up vs v1 | 82.5% | 77.8% |
+| heads-up vs nit | 99.0% | 95.5% |
+| class table, six seats (600) | 22.8% | **28.2%** |
+| training pool + challenger, six seats (600) | 46.2% | 46.3% |
+
+**Second leak: the maniac heads-up.** Apex folds 94% to its all-ins (real equity 0.50 at price 0.49).
+The tournament utility with μ = 26.5 (E15b floor) waits for better spots that never come: 31.2% →
+55.8% with the floor removed, 59.8% with chip EV. At six seats a low μ never helped (E14), so the floor
+now applies only while two or more opponents remain (`mu_floor_hu`). E15b's lesson ("bounds from the
+oracle data") was incomplete: the oracle data had no heads-up tables.
+
+**Learning from shown bluffs** (`learn_noise`): every showdown checks the hands a player bet with
+against the range held at that moment, L(noise) = noise·f + (1 − noise)·[hand in the top f], per action
+class. Alone it learns too slowly and with a bias: a heads-up game against the challenger often lasts
+~20 hands (4 showdowns), and his bluffs rarely reach a showdown (they win when Apex folds, and give up
+when Apex bets), so the shown bets look stronger than his bets are. Heads-up vs the challenger: 25.5% →
+28.2%. It is kept as a correction on top of the frequency read (prior worth 8 showdowns), and tested in
+the validation as `apex_e17_sd`.
+
+**Recording every game.** The live client already wrote every message to `logs/ID-time.jsonl`. Now
+each finished game also gets a record in `logs/games-ID.jsonl` (players, final chips, place, won or lost,
+and the bot's read of every opponent: style, bet frequency, bluff read) and an automatic review in
+`logs/reviews/` (`train/postmortem.py`, run in a separate low-priority process): where the chips went,
+how often we folded to each opponent's bets, the bluffs each opponent showed, the biggest losing hands.
+The opponent models, including the showdown evidence of the bluff read, are saved after every hand and
+reloaded after a restart, so every game, won or lost, feeds the next one.
+
 ## Failures and lessons
 
 - **uint32 overflow in the first Apex build** (`np.where(cont, opp_scores, -1)`): every decision raised,
@@ -585,6 +674,12 @@ file was written and reloaded. All 54 tests pass (incl. the real-server test).
 - **I over-read the series result** (final validation): "largest advantage where models carry over"
   was a guess; the per-match learning curve (E13) shows no memory effect. Lesson: claim a mechanism only
   with the experiment that isolates it.
+- **The benchmark pool hid the biggest leak** (E17): against the 15 training types Apex wins 55%, so the
+  misread of frequent bettors (believed equity 0.30 vs real 0.36 there, 0.33 vs 0.51 against the challenger)
+  looked small. Two strong fold-equity bots (V2, the challenger) at the class table exposed it. Lesson:
+  test against the real field, and measure decisions against the real cards, not only win rates.
+- **A floor set from six-seat data hurt heads-up** (E15b → E17): μ ≥ 26.5 made Apex fold 94% to the
+  maniac's all-ins heads-up (31% instead of 56%).
 - First Rust/C++ comparison was unfair (C++ had `-march=native`, Rust did not): Rust looked 30% slower;
   with equal flags it is 20% faster. Lesson: compare languages with equal optimization flags.
 
