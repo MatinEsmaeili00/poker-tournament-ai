@@ -1,0 +1,13 @@
+REJECT
+classmix +1.0 ± 2.8
+heldout -0.4 ± 2.9
+hu_gavin +15.5 ± 4.1
+hu_maniac -0.7 ± 2.7
+hu_nit -1.2 ± 1.1
+hu_v1 -3.8 ± 3.2
+hu_v2 +24.8 ± 4.4
+legacy +1.0 ± 2.8
+live +4.0 ± 2.9
+live_series +4.2 ± 3.1
+mixed -2.8 ± 2.9
+fields entirely below 0: ['hu_nit', 'hu_v1']

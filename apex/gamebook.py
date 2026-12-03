@@ -91,8 +91,8 @@ def bet_noise(bot, model, group):
     situation = "post_open" if group == "post" else "pf_open"
     f = model.aggression_frequency(situation)
     if cfg.noise_map:
-        a, b = cfg.noise_map[group + "_raise"]
-        value = min(max(a + b * f, 0.02), 0.95)
+        from .opponents import map_noise
+        value = map_noise(cfg.noise_map[group + "_raise"], f, model.vpip.mean)
         if cfg.learn_noise:                          # corrected by the bluffs/value he showed down
             from .opponents import beta_grid_prior
             value = model.noise(group + "_raise", beta_grid_prior(value, cfg.noise_strength))

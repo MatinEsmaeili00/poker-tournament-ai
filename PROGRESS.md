@@ -94,7 +94,8 @@ losing, figure out why; every time it plays a game it needs to record that game 
 - [x] Pre-registered validation on new seeds (class table, held-out families, heads-up) → **rejected**
   (class table +4.2 pp, but held-out families −5.0 pp)
 - [x] Ablation: the bluff read is the whole class-table gain (+4.8 pp); heads-up floor dropped
-- [ ] Candidate E17c (bluff read + raise margin) validated on fresh seeds
+- [x] Candidate E17c (bluff read + raise margin) validated on fresh seeds → **rejected** (heads-up v1/nit)
+- [ ] E17d: bluff read from bet frequency AND VPIP, fitted on real-card data; validation
 - [ ] Bluff experiment: does Apex win more if it bluffs more or less (`results/e17/run_bluff.sh`)
 
 ## Experiments and results
@@ -700,6 +701,35 @@ The bluff read is the whole gain on the class table; the held-out cost is spread
 (roughly additive). The heads-up floor shows no gain at six seats (it only acts once heads-up). Candidate
 **E17c** = live bot + N + R (`models/e17c_config.json`), validated on fresh seeds 9731/9732 with the same
 rule (`results/e17/run_validate_e17c.sh`).
+
+**E17c validation (seeds 9731/9732): REJECTED** (`results/e17/e17c/`). Difference vs the live bot:
+
+| field | E17c − live bot (pp) |
+|---|---:|
+| class table / 5 games in a row | **+4.0 ± 2.9** / **+4.2 ± 3.1** |
+| heads-up vs challenger / V2 | **+15.5 ± 4.1** / **+24.8 ± 4.4** |
+| heads-up vs maniac | −0.7 ± 2.7 (E17 with the heads-up floor: +17.0) |
+| heads-up vs v1 / nit | **−3.8 ± 3.2** / **−1.2 ± 1.1** |
+| held-out families / legacy / mixed / pool + challenger | −0.4 ± 2.9 / +1.0 ± 2.8 / −2.8 ± 2.9 / +1.0 ± 2.8 |
+
+Without the floor the held-out cost is gone, but so is the heads-up gain against the maniac (the
+ablation was six seats only, where the floor never acts: a gap in the ablation design). The new cost is
+heads-up against the two value bettors. Measured with the real cards (`results/e17/bet_honesty_hu.md`,
+120 heads-up matches each), postflop bets when first to act:
+
+| heads-up opponent | bet frequency f | implied noise (real) | tuned map says |
+|---|---:|---:|---:|
+| V2 | 0.35 | 0.97 | 0.95 |
+| challenger | 0.34 | 0.94 | 0.95 |
+| v1 | 0.13 | 0.30 | 0.27 |
+| **nit** | **0.30** | **0.07** | **0.95** |
+
+Heads-up the nit bets 30% of flops, because it only reaches a flop with strong hands, and its bets are
+honest. Frequency alone calls it a bluffer. What separates the two: how many hands a player enters
+the pot with (VPIP). A loose player who bets often bets air; a tight one who bets often bets value.
+Next (E17d): fit the bluff read on frequency AND VPIP by maximum likelihood on the real-card rows of
+16 bot types (`train/fit_bluff_read.py`, leave-one-type-out cross-validation), held-out families only
+reported. Then validate on fresh seeds with the same rule.
 
 ## Failures and lessons
 

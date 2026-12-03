@@ -59,7 +59,7 @@ class Config:
     learn_noise: bool = False
     noise_prior: dict | None = None  # {"post_raise": [mean, strength], ...}; default (0.10, 4) each
     mu_floor_hu: float | None = None
-    noise_map: dict | None = None    # {"pf_raise": [a, b], "post_raise": [a, b], "call": c}
+    noise_map: dict | None = None    # {"pf_raise": spec, "post_raise": spec, "call": c}, spec: apex.opponents.map_noise
     noise_strength: float = 8.0      # map + learn_noise: weight of the map's value vs showdowns
 
 

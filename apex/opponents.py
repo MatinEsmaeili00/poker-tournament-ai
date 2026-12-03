@@ -67,6 +67,24 @@ def beta_grid_prior(mean, strength):
     return logw - logw.max()
 
 
+def map_noise(spec, f, vpip):
+    """E17 bluff read: how independent of his cards a raise is (0 = only strong hands, 1 = any hand).
+
+    spec [a, b]: clip(a + b * f), f = how often he makes this raise (tuned by CMA-ES, E17).
+    spec {"intercept", "f", "vpip", "f_vpip"}: sigmoid of a linear score in f and his VPIP, fitted by
+    maximum likelihood on where real hands sat in our ranges (train/fit_bluff_read.py, E17d). VPIP
+    separates a tight player who bets often after the flop (strong hands: a nit) from a loose one
+    (a fold-equity bettor)."""
+    if isinstance(spec, dict):
+        z = (spec.get("intercept", 0.0) + spec.get("f", 0.0) * f + spec.get("vpip", 0.0) * vpip
+             + spec.get("f_vpip", 0.0) * f * vpip)
+        value = _sigmoid(z)
+    else:
+        a, b = spec
+        value = a + b * f
+    return min(max(value, 0.02), 0.95)
+
+
 ETA_GRID = np.array([0.02, 0.08, 0.15, 0.25, 0.4, 0.6, 0.85], dtype=np.float64)
 ETA_PRIOR = np.array([0.12, 0.22, 0.22, 0.18, 0.12, 0.08, 0.06], dtype=np.float64)
 

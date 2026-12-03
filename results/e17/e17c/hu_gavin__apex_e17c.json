@@ -1,0 +1,72 @@
+{
+ "meta": {
+  "hero": "apex_e17c",
+  "field": "gavin",
+  "pool": null,
+  "royale": null,
+  "matches": 600,
+  "series": 1,
+  "players": 2,
+  "seed": 9732,
+  "workers": 20,
+  "stack": 1000,
+  "small_blind": 10,
+  "big_blind": 20,
+  "max_hands": 100,
+  "timeout": 5.0,
+  "out": "results/e17/e17c/hu_gavin__apex_e17c.json",
+  "label": "",
+  "record_stacks": false,
+  "record_dir": null,
+  "cfg": {
+   "starting_stack": 1000,
+   "small_blind": 10,
+   "big_blind": 20,
+   "max_hands": 100,
+   "timeout": 5.0,
+   "enforce_timeout": true,
+   "record_stacks": false
+  }
+ },
+ "elapsed_s": 17.50603413581848,
+ "summary": [
+  {
+   "strategy": "apex_e17c (hero)",
+   "matches": 600,
+   "win_rate": 0.425,
+   "win_ci95": 0.03955567805848696,
+   "mean_chips": 1054.8983333333333,
+   "bust_rate": 0.32,
+   "mean_rank": 1.575,
+   "bb_per_100": 5.359769591252278,
+   "decisions": 54313,
+   "lat_mean_ms": 5.269927934343434,
+   "lat_p50_ms": 4.288105294108391,
+   "lat_p99_ms": 11.321957223117352,
+   "lat_max_ms": 44.26301270723343,
+   "illegal": 0,
+   "timeouts": 0,
+   "errors": 0,
+   "problems": {}
+  },
+  {
+   "strategy": "gavin",
+   "matches": 600,
+   "win_rate": 0.575,
+   "win_ci95": 0.03955567805848696,
+   "mean_chips": 945.1016666666667,
+   "bust_rate": 0.39166666666666666,
+   "mean_rank": 1.425,
+   "bb_per_100": -5.359769591252278,
+   "decisions": 60510,
+   "lat_mean_ms": 0.2381756293787934,
+   "lat_p50_ms": 0.1653134822845459,
+   "lat_p99_ms": 0.8975537493824959,
+   "lat_max_ms": 32.30393398553133,
+   "illegal": 0,
+   "timeouts": 0,
+   "errors": 0,
+   "problems": {}
+  }
+ ]
+}

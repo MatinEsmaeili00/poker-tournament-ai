@@ -6,6 +6,9 @@ the hero's tracker held at that moment, and compare with the cut the tracker ass
     python -m bench.bet_honesty --pool v1,v2,gavin,nit,... --players 6 --matches 300 --seed 7831
     python -m bench.bet_honesty --field gavin --players 2 --matches 100
 
+--dump writes every row with the opponent's VPIP/PFR estimate, players in the hand and the number of
+observations behind f (for train/fit_bluff_read.py).
+
 Columns: f = the frequency the tracker used (the action keeps the top f of the range);
 share below cut = real hands below the top f; implied noise = that share / (1 - f) (0 = the action
 always comes from the top f, 1 = independent of the cards); mean percentile of the real hands.
@@ -51,7 +54,10 @@ def _hooked(self, hand, pid, street, action, facing, price, level_before, board)
             f = model.continue_probability(response, price)
         else:
             f = 1 - model.aggression_frequency(situation)
-        CUR["rows"].append((CUR["strategy"][pid], street, situation, action, f, real))
+        players = sum(1 for q in eng.players.values() if q.hole_cards and not q.folded)
+        trials = model.aggression[situation].trials
+        CUR["rows"].append((CUR["strategy"][pid], street, situation, action, f, real,
+                            model.vpip.mean, model.pfr.mean, players, trials))
     return _original(self, hand, pid, street, action, facing, price, level_before, board)
 
 
@@ -85,13 +91,20 @@ def main(argv=None):
     p.add_argument("--seed", type=int, default=7831)
     p.add_argument("--hero", default="apex_final")
     p.add_argument("--min-n", type=int, default=30)
+    p.add_argument("--dump", help="also write every row (JSON lines) for fitting the bluff read (train/fit_bluff_read.py)")
     a = p.parse_args(argv)
     a.series = 1
     a.cfg = MatchConfig()
     with mp.get_context("fork").Pool() as pool:
         rows = [x for out in pool.imap_unordered(_job, build_jobs(a)) for x in out]
+    if a.dump:
+        import json
+        with open(a.dump, "w") as fh:
+            for r in rows:
+                fh.write(json.dumps(dict(zip(("who", "street", "situation", "action", "f", "real", "vpip", "pfr",
+                                              "players", "trials"), r))) + "\n")
     groups = defaultdict(list)
-    for who, street, situation, action, f, real in rows:
+    for who, street, situation, action, f, real, *_ in rows:
         groups[(who, "preflop" if street == "PREFLOP" else "postflop", situation, action)].append((f, real))
     print("| opponent | street | situation | action | n | f | share below cut | implied noise | mean percentile |")
     print("|---|---|---|---|---:|---:|---:|---:|---:|")

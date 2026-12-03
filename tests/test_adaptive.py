@@ -193,3 +193,13 @@ def test_gamebook_records_a_finished_game(tmp_path):
     rec = book.observe(p3, bot)
     assert rec["busted"] and not rec["won"]
     assert len((tmp_path / "games-me.jsonl").read_text().splitlines()) == 2
+
+
+def test_map_noise_forms():
+    """Bluff read: the tuned line (E17) and the fitted VPIP-aware form (E17d)."""
+    from apex.opponents import map_noise
+    assert abs(map_noise([-0.2928, 4.2784], 0.2, 0.5) - (-0.2928 + 4.2784 * 0.2)) < 1e-9
+    assert map_noise([-0.2928, 4.2784], 0.9, 0.5) == 0.95 and map_noise([0, 0], 0.5, 0.5) == 0.02
+    spec = {"intercept": -3.0, "f": 4.0, "vpip": 2.0, "f_vpip": 6.0}
+    tight, loose = map_noise(spec, 0.3, 0.12), map_noise(spec, 0.3, 0.6)
+    assert 0.02 <= tight < loose <= 0.95        # same bet frequency: the loose player is read as the bluffer

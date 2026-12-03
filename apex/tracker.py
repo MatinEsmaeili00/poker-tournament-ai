@@ -456,8 +456,8 @@ class Tracker:
 
         group = "pf" if street == "PREFLOP" else "post"
         if self.noise_map:
-            a, b = self.noise_map[group + "_raise"]
-            raise_noise = min(max(a + b * aggression, 0.02), 0.95)
+            from .opponents import map_noise
+            raise_noise = map_noise(self.noise_map[group + "_raise"], aggression, model.vpip.mean)
             call_noise = self.noise_map.get("call", CALL_NOISE)
             if self.learn_noise:
                 from .opponents import beta_grid_prior
