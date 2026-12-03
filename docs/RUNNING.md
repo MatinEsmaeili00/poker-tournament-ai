@@ -59,7 +59,18 @@ $PY bench/languages.py
 $PY -m bench.leaks --hero apex_final --field gavin --players 2 --matches 400 --out results/e17/leaks_hu_gavin
 # E17 how much each opponent's bets say about his cards (implied noise per bot type)
 $PY -m bench.bet_honesty --pool v1,v2,gavin,nit,maniac --players 6 --matches 300
+# ... and dump every row, then fit the bluff read by maximum likelihood (leave-one-type-out CV)
+$PY -m bench.bet_honesty --field v1 --players 2 --matches 80 --dump results/e17/honesty/hu_v1.jsonl
+$PY -m train.fit_bluff_read --train "results/e17/honesty/train_*.jsonl" --heldout "results/e17/honesty/heldout_six.jsonl"
+# our own bets judged by the real cards: deliberate bluffs vs "wrong bluffs" (value bets into better hands)
+$PY -m bench.leaks --hero apex_final --field gavin,v2,v1,nit,maniac --matches 300 --out results/e17/bluff/wrong_live
+# bluff more / less: continue_scale < 1 assumes opponents fold more when we bet (more bluffs)
+$PY -m arena.tournament --hero 'apex_final:{"params":{"continue_scale":0.85}}' --field gavin,v2,v1,nit,maniac --matches 1200
 ```
+
+The E17 experiments are scripts with their adoption rule written in the header before the run:
+`results/e17/run_validate.sh`, `run_ablation.sh`, `run_validate_e17c.sh`, `run_bluff.sh`,
+`run_wrong_bluffs.sh`. A config file can be seated with `'apex_final:{"config_path":"models/e17_config.json"}'`.
 
 The CSC 4444 challenger can be seated as `gavin` (and `gavin_orig`) if a checkout of
 GavinCouch/csc4444-poker-challenger is found at `$CHALLENGER_DIR`, `../csc4444-poker-challenger` or

@@ -80,6 +80,14 @@ Optionally (`learn_noise`) every showdown corrects it: the hands he bet with are
 range held at that moment, L(noise) = noise*f + (1 - noise)*[hand in the top f], with the frequency read
 as the prior (worth `noise_strength` showdowns).
 
+Status: implemented and switchable (`noise_map` in a config; `models/e17_config.json`,
+`models/e17c_config.json`), **not in the live config**. It wins +4 pp at the class table and +15 to +28 pp
+heads-up against the challenger and V2, but the pre-registered validations found small losses against
+value bettors heads-up (v1, nit) and, with the heads-up floor, against unseen bot families
+(PROGRESS.md, E17). The uniform noise assumes a bettor's non-value bets are random hands. That holds
+for fold-equity bots (air), but semi-bluffers bet draws, so against them it overrates our equity. A
+VPIP term was fitted by maximum likelihood and adds nothing (`train/fit_bluff_read.py`).
+
 ## 4. Monte Carlo showdowns (Rust core)
 
 `apex_core.simulate` deals each opponent a hand from his weighted range (whole-tuple rejection

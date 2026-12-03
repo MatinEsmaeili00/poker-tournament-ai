@@ -834,6 +834,16 @@ Possible next step (not done): a noise component shaped like draws instead of un
   test against the real field, and measure decisions against the real cards, not only win rates.
 - **A floor set from six-seat data hurt heads-up** (E15b → E17): μ ≥ 26.5 made Apex fold 94% to the
   maniac's all-ins heads-up (31% instead of 56%).
+- **The ablation had a blind spot** (E17 → E17c): it tested each change at six seats only, where the
+  heads-up floor never acts, so the floor was dropped, and with it the +17 pp heads-up gain against the
+  maniac. Lesson: an ablation must cover every field where a component can act.
+- **Best calibrated is not best playing** (E17d): the maximum-likelihood bluff read (calls and preflop
+  raises ~0.6–0.9 noise) disagrees with the win-rate tuner (0.10–0.13). The rest of the bot was tuned
+  around the old ranges. Lesson: a better-calibrated component still needs a win-rate test.
+- **Two candidates rejected by my own rule** (E17, E17c): the bluff read is a large gain against the bots
+  it was built for and a small loss against others. The rule (no field significantly worse) kept the live
+  bot. Whether to trade the small losses for the class-table gain is the user's decision; the numbers
+  are above.
 - First Rust/C++ comparison was unfair (C++ had `-march=native`, Rust did not): Rust looked 30% slower;
   with equal flags it is 20% faster. Lesson: compare languages with equal optimization flags.
 
@@ -855,3 +865,10 @@ Possible next step (not done): a noise component shaped like draws instead of un
   against 15 opponent types; round 1 n.s., E15b (floor) +2.1 to +4.4 pp on new seeds → adopted;
   final validation +5.5 to +12.2 pp vs V2; live test 2/3 wins; `train.review`, `docs/LEARNING.md`.
   All 54 tests pass.
+- 2026-12-02/03 (Phase 8, third request): E17 diagnosis with the real cards (Apex reads fold-equity
+  bettors' bets as strength), bet honesty per bot type, bluff read + heads-up floor, challenger seated in
+  the arena, every game recorded and reviewed automatically (game book + postmortem). CMA-ES tuning;
+  validation rejected E17 (held-out −5.0 pp) and E17c (heads-up v1/nit), so the live bot is unchanged.
+  Ablation, maximum-likelihood fit (VPIP adds nothing), bluff experiment E17b (more or less bluffing both
+  lose), wrong-bluff analysis (misread value bets are the costly low-equity bets). All 60 tests pass
+  (live test on the official server included).

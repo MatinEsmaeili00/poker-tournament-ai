@@ -136,17 +136,28 @@ bots that bet whenever folds pay, whatever their cards (V2 and the CSC 4444 chal
 postflop bets it believed it had 33% equity, but it really had 51%, so it folded hands that were
 ahead. Heads-up it won 24% vs the challenger and 19% vs V2.
 
-**The bluff read.** For each opponent and situation, the bot now asks how often this player makes this
-bet. Measured over 19 bot types, players who bet often bet nearly random hands, and players who bet
-rarely bet strong hands. So a bet from a frequent bettor barely changes the bot's estimate of his
-hand, while a bet from a nit still means strength. The frequency is learned every hand, so the read
-is ready within a few hands. Showdowns can correct it: every time a player shows the hand he bet
-with, the bot checks whether that was a bluff (`learn_noise`).
+**The bluff read.** For each opponent and situation, the bot can now ask how often this player makes
+this bet. Measured over 19 bot types, players who bet often mostly bet nearly random hands, and players
+who bet rarely bet strong hands. So a bet from a frequent bettor barely changes the bot's estimate of
+his hand, while a bet from a nit still means strength. Showdowns can correct it (`learn_noise`).
+
+Result: +4 pp at the class table, and heads-up +15 pp against the challenger and +25 pp against V2.
+But it costs a little against honest bettors heads-up. Heads-up, a nit bets often after the flop
+because it only gets there with strong hands, and v1's extra bets are draws, not random hands. Two
+pre-registered validations rejected it, so **the live bot does not use it**
+(`models/e17_config.json` and `models/e17c_config.json` hold it). PROGRESS.md (E17) has the numbers.
 
 **Our own bluffs.** Apex already bluffs: every bet size is scored with the chance that each opponent
-folds, learned per opponent, so it bluffs players who fold and never bluffs calling stations
-(heads-up against the challenger it bets 70% of flops when checked to). The training run also tuned how
-eagerly it bets (`raise_margin`); the result is in PROGRESS.md (E17).
+folds, learned per opponent, so it bluffs players who fold and rarely bluffs calling stations. We tested
+bluffing more and less (E17b): assuming 30% more folds loses 4.8 pp at the class table and 9.1 pp in the
+mixed pool, and assuming 20% more calls loses 3.8 pp. Small changes do nothing. The amount it bluffs now is
+about right.
+
+**Wrong bluffs.** Judged by the real cards, most of Apex's losing low-equity bets are not bluffs it
+meant to make. They are value bets into better hands: it believed it had 67% equity and had 15%. These
+lose about twice as much per hand as its deliberate bluffs, which win the pot a third of the time at
+the class table. Against v1 no bluff works: it never folds. Fixing the misread value bets is the open
+problem, not bluffing more.
 
 ## What "learning" does not mean here
 

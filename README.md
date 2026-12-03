@@ -54,6 +54,14 @@ How it got there (standard pool, 2,400 paired matches per row):
 The adaptive risk attitude matters most at soft tables: vs 5 calling stations 80% → 96.5%, vs 5
 passive bots (never trained against) 69% → 81.5%; at tough tables it plays exactly like E10.
 
+**The CSC 4444 class table** (the challenger, V2, v1, nit, maniac; E17). The live bot wins about 24%
+there (16.7% = an average seat). The challenger and V2 bet almost any hand, and Apex read their bets as
+strength. A bluff read (how often a player bets → how much his bet means) lifts the class table to
+27.7–29.8% and heads-up against the challenger from 27–28% to 42–44% and against V2 from 16–17% to 42–44%.
+It is not adopted: pre-registered validations found small losses against honest bettors heads-up (v1,
+nit), and in one version against unseen bot families. Bluffing more or less both lose (−3.8 to −9.1 pp).
+Every live game is now recorded and reviewed automatically (`logs/games-ID.jsonl`, `logs/reviews/`).
+
 Measured and rejected: CFR+ push/fold equilibrium (−2.9 pp), Hugging Face priors from humans/Pluribus
 (−7.8 pp) and from a Hugging Face bot table (−3.3 pp), more Monte Carlo samples (±0), uniform risk
 aversion (±0), learning from our own match results across matches (±0). How the bot learns, and the
