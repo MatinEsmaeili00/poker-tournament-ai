@@ -215,6 +215,19 @@ def own_bets(results, n_hands):
                      f"{sum(est) / max(len(est), 1):.2f} | {sum(d['real_eq'] for d, _ in g) / len(g):.2f} | "
                      f"{100 * len(won) / len(g):.0f}% | {sum(h['delta'] for _, h in g) / len(g):+.0f} | "
                      f"{100 * len(hu_won) / max(len(hu), 1):.0f}% of {len(hu)} |")
+    # deliberate bluffs (we knew we were behind) vs wrong bluffs (we thought we were ahead or close)
+    lines += ["", "| our bets with real eq < 0.33 | n | believed eq | real eq | won without showdown | mean hand result |",
+              "|---|---:|---:|---:|---:|---:|"]
+    weak = [(d, h) for d, h in rows if d["real_eq"] < 0.33 and d["est_eq"] is not None]
+    for label, lo, hi in (("deliberate bluff (believed eq < 0.33)", 0.0, 0.33),
+                          ("wrong bluff: thought it was close (0.33-0.50)", 0.33, 0.50),
+                          ("wrong bluff: thought it was value (>= 0.50)", 0.50, 1.01)):
+        g = [(d, h) for d, h in weak if lo <= d["est_eq"] < hi]
+        if g:
+            won = [h for _, h in g if h["delta"] > 0 and not h["showdown"]]
+            lines.append(f"| {label} | {len(g)} | {sum(d['est_eq'] for d, _ in g) / len(g):.2f} | "
+                         f"{sum(d['real_eq'] for d, _ in g) / len(g):.2f} | {100 * len(won) / len(g):.0f}% | "
+                         f"{sum(h['delta'] for _, h in g) / len(g):+.0f} |")
     # who folds to our bluffs (heads-up bluffs, by the opponent's type)
     by_opp = defaultdict(list)
     for d, h in rows:

@@ -96,7 +96,7 @@ losing, figure out why; every time it plays a game it needs to record that game 
 - [x] Ablation: the bluff read is the whole class-table gain (+4.8 pp); heads-up floor dropped
 - [x] Candidate E17c (bluff read + raise margin) validated on fresh seeds → **rejected** (heads-up v1/nit)
 - [x] E17d: bluff read from bet frequency AND VPIP fitted on real-card data → VPIP adds nothing; no new candidate
-- [ ] Bluff experiment: does Apex win more if it bluffs more or less (`results/e17/run_bluff.sh`)
+- [x] Bluff experiment: bluffing more or less both lose; the current amount is about right (E17b)
 
 ## Experiments and results
 
@@ -753,6 +753,30 @@ win-rate test. (2) The "unknown players look like bluffers" check, by observatio
 read is right for v1 early (0.46 vs real 0.47) and for V2 and the challenger; only the nit is misread
 (0.77 vs 0.17, 41 bets). The v1 heads-up cost does not come from the postflop read. No E17d candidate
 was built: the remaining costs are small and their source is not identified.
+
+### E17b — does Apex win more if it bluffs more, or less? (pre-registered, `results/e17/run_bluff.sh`)
+
+Apex already bluffs: every bet size is scored with the chips it wins when everyone folds, from each
+opponent's learned P(continue | price). New knob `continue_scale` multiplies that P(continue) when Apex
+considers a bet (< 1 = assume more folds = more bluffs). Base = the live bot (the rule picked it after
+E17c was rejected); seeds 9711–9713, paired, 1,200 matches (600 heads-up). Difference vs the base (pp):
+
+| variant | class table | mixed pool | heads-up challenger | heads-up V2 |
+|---|---:|---:|---:|---:|
+| bluff a bit more (P(continue) × 0.85) | −1.2 ± 2.7 | −0.1 ± 2.9 | +0.7 ± 3.8 | +2.3 ± 3.6 |
+| bluff a lot more (× 0.70) | **−4.8 ± 3.0** | **−9.1 ± 3.3** | **−4.7 ± 4.0** | **+8.0 ± 4.0** |
+| bluff less (× 1.20) | **−3.8 ± 2.6** | −1.1 ± 2.7 | −1.2 ± 3.7 | **−4.3 ± 3.3** |
+| bet more (raise margin 0) | −0.1 ± 2.4 | −0.6 ± 2.4 | +1.3 ± 2.8 | +1.3 ± 2.7 |
+| bet less (raise margin 0.08) | **−2.7 ± 2.3** | −1.7 ± 2.2 | +0.2 ± 2.9 | −1.7 ± 2.2 |
+
+Neither direction passes the rule (gain on the class table, no significant loss on the mixed pool): the
+amount of bluffing that falls out of the opponent models is about right. Bluffing a lot more busts
+10–13 pp more often and only pays against V2 heads-up (it folds to 41% of our bluffs).
+
+With the real cards (`bench/leaks.py`, 300 class-table matches, `results/e17/bluff/leaks_live_*.md`),
+Apex's postflop bets with real equity below 0.33 are 24% of its bets (3.2 per 100 hands). They win
+without a showdown only 28% of the time (V2 folds to 39%, the challenger to 23%, v1 to none of 59). And
+Apex believed it had 0.41 equity in those spots: most of them are not deliberate bluffs but misreads.
 
 ## Failures and lessons
 
