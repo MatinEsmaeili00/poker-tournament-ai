@@ -95,7 +95,7 @@ losing, figure out why; every time it plays a game it needs to record that game 
   (class table +4.2 pp, but held-out families −5.0 pp)
 - [x] Ablation: the bluff read is the whole class-table gain (+4.8 pp); heads-up floor dropped
 - [x] Candidate E17c (bluff read + raise margin) validated on fresh seeds → **rejected** (heads-up v1/nit)
-- [ ] E17d: bluff read from bet frequency AND VPIP, fitted on real-card data; validation
+- [x] E17d: bluff read from bet frequency AND VPIP fitted on real-card data → VPIP adds nothing; no new candidate
 - [ ] Bluff experiment: does Apex win more if it bluffs more or less (`results/e17/run_bluff.sh`)
 
 ## Experiments and results
@@ -730,6 +730,29 @@ the pot with (VPIP). A loose player who bets often bets air; a tight one who bet
 Next (E17d): fit the bluff read on frequency AND VPIP by maximum likelihood on the real-card rows of
 16 bot types (`train/fit_bluff_read.py`, leave-one-type-out cross-validation), held-out families only
 reported. Then validate on fresh seeds with the same rule.
+
+**E17d fit (`train/fit_bluff_read.py`, `results/e17/fit_bluff_read.md`): VPIP does not help.** 118,000
+opponent actions with the real cards (16 training types in six-, three- and two-seat games; the 4
+held-out families only reported). Log-likelihood per action, leave-one-bot-type-out:
+
+| bluff read of postflop raises | cross-validated | held-out families |
+|---|---:|---:|
+| fixed noise 0.10 (live bot) | −1.348 | −1.230 |
+| tuned E17 map (CMA-ES on win rate) | −0.822 | −0.838 |
+| constant (fitted) | −0.728 | −0.708 |
+| **frequency** (fitted: sigmoid(−0.67 + 6.2·f)) | **−0.695** | **−0.691** |
+| frequency + VPIP | −0.696 | −0.691 |
+| frequency × VPIP | −0.698 | −0.692 |
+
+Frequency is the useful signal; VPIP adds nothing (the stab bot is as tight as the nit and bluffs
+constantly). Two more findings: (1) by likelihood, calls say much less than the tracker assumes (fitted
+call noise 0.88; implied noise ≈ 1 for most types), and preflop raises are ~0.6 noise for everyone,
+yet the win-rate tuner chose 0.13 and 0.10. The best-calibrated read is not the best-playing one
+(the decision layer was tuned around the old ranges), so a calibrated read is not used without a
+win-rate test. (2) The "unknown players look like bluffers" check, by observations behind f: the
+read is right for v1 early (0.46 vs real 0.47) and for V2 and the challenger; only the nit is misread
+(0.77 vs 0.17, 41 bets). The v1 heads-up cost does not come from the postflop read. No E17d candidate
+was built: the remaining costs are small and their source is not identified.
 
 ## Failures and lessons
 

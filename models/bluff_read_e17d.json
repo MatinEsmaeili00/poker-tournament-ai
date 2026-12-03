@@ -1,0 +1,40 @@
+{
+ "noise_map": {
+  "post_raise": {
+   "intercept": -0.6686,
+   "f": 6.212
+  },
+  "pf_raise": {
+   "intercept": 0.1019,
+   "f": 2.073
+  },
+  "call": 0.8841
+ },
+ "fit": {
+  "post_raise": {
+   "model": "f",
+   "spec": {
+    "intercept": -0.6686,
+    "f": 6.212
+   },
+   "cv_loglik": -0.6951441672587935
+  },
+  "pf_raise": {
+   "model": "f",
+   "spec": {
+    "intercept": 0.1019,
+    "f": 2.073
+   },
+   "cv_loglik": -0.6578042890288268
+  },
+  "call": {
+   "model": "f+vpip",
+   "spec": {
+    "intercept": 0.0276,
+    "f": 6.2161,
+    "vpip": -2.495
+   },
+   "cv_loglik": -0.569634801740447
+  }
+ }
+}
