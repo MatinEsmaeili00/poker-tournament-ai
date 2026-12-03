@@ -110,6 +110,44 @@ python -m train.fit_priors logs/*.jsonl --out models/priors.json          # prio
 python -m train.review models/opponents-YOUR-ID.json                      # what the bot learned about each
 ```
 
+## 5. Every game is recorded, reviewed and fed back (E17)
+
+| what | where | when |
+|---|---|---|
+| every message the server sent and every action we sent | `logs/ID-time.jsonl` | live, line by line |
+| one record per finished game: players, final chips, place, won/lost, the bot's read of every opponent | `logs/games-ID.jsonl` | at the end of each game |
+| a review: where our chips went, how often we folded to each opponent's bets, the bluffs each one showed, our biggest losing hands | `logs/reviews/ID-time-gameN.md` | right after each game (separate low-priority process) |
+| what was learned about each opponent (style, bet frequencies, showdown evidence about his bluffs) | `models/opponents-ID.json` | after every hand; reloaded after a restart |
+
+So a lost game is not wasted: every hand of it updates the opponent models that the next game
+starts from, and the review says in plain numbers why the game was lost. All files are private
+(git-ignored): they describe other teams' bots.
+
+```bash
+python -m train.review models/opponents-YOUR-ID.json          # what it learned about each opponent
+python -m train.postmortem logs/YOUR-ID-*.jsonl --out logs/reviews   # (re)write the reviews
+python -m train.replay logs/*.jsonl --out models/opponents-YOUR-ID.json   # rebuild the models from logs
+```
+
+## 6. Bluffs: reading the opponents' bluffs, and making our own (E17)
+
+**Why it still lost.** Judged against the real cards (arena only), Apex misread one kind of opponent:
+bots that bet whenever folds pay, whatever their cards (V2 and the CSC 4444 challenger). Facing their
+postflop bets it believed it had 33% equity, but it really had 51%, so it folded hands that were
+ahead. Heads-up it won 24% vs the challenger and 19% vs V2.
+
+**The bluff read.** For each opponent and situation, the bot now asks how often this player makes this
+bet. Measured over 19 bot types, players who bet often bet nearly random hands, and players who bet
+rarely bet strong hands. So a bet from a frequent bettor barely changes the bot's estimate of his
+hand, while a bet from a nit still means strength. The frequency is learned every hand, so the read
+is ready within a few hands. Showdowns can correct it: every time a player shows the hand he bet
+with, the bot checks whether that was a bluff (`learn_noise`).
+
+**Our own bluffs.** Apex already bluffs: every bet size is scored with the chance that each opponent
+folds, learned per opponent, so it bluffs players who fold and never bluffs calling stations
+(heads-up against the challenger it bets 70% of flops when checked to). The training run also tuned how
+eagerly it bets (`raise_margin`); the result is in PROGRESS.md (E17).
+
 ## What "learning" does not mean here
 
 The bot does not retrain a neural network between matches, and it does not copy moves from a

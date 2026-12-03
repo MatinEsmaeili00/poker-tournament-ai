@@ -17,6 +17,9 @@ against the hands the opponents held (Monte Carlo over the remaining board). Fro
   * range bias:     mean believed equity - mean real equity. Negative = the bot thinks the
                     bettor is stronger than he is (it reads bluffs as value).
   * chip flow:      chips per 100 hands won/lost in hands with and without a showdown.
+  * our own bluffs: every bet/raise the hero makes, split by its REAL equity at that moment
+                    (< 0.33 = bluff, 0.33-0.50 = thin/semi-bluff, >= 0.50 = value), with how often
+                    the hand was then won without a showdown and the hand's chip result.
 
 Everything is grouped by the type of the opponent who made the bet. The call-vs-fold chip
 estimate ignores later streets, so it is an indicator, not an exact EV.
@@ -98,7 +101,7 @@ class LeakRunner(MatchRunner):
         eng = self._engine
         delta = {pid: p.profit_loss - hand["pl"].get(pid, 0) for pid, p in eng.players.items()}
         hand_out = {"delta": delta[self.hero_id], "showdown": hand["showdown"], "folded": hand.get("folded", False),
-                    "players": hand["players"]}
+                    "players": hand["players"], "hand": hand["hand"]}
         # who took our chips / whose chips we took, by strategy
         my = delta[self.hero_id]
         others = {pid: d for pid, d in delta.items() if pid != self.hero_id}
@@ -182,6 +185,50 @@ def call_loss(r):
     return max(0.0, r["to_call"] - r["real_eq"] * (r["pot"] + r["to_call"]))
 
 
+BLUFF_BUCKETS = (("bluff (real eq < 0.33)", 0.0, 0.33), ("thin / semi-bluff (0.33-0.50)", 0.33, 0.50),
+                 ("value (>= 0.50)", 0.50, 1.01))
+
+
+def own_bets(results, n_hands):
+    """The hero's own bets and raises, judged by real equity: how often it bluffs and whether it pays."""
+    rows = []
+    for r in results:
+        by_hand = {h.get("hand"): h for h in r["hands"]}
+        for d in r["decisions"]:
+            if d["action"] == "raise" and d["street"] != "PREFLOP":
+                h = by_hand.get(d["hand"])
+                if h is not None:
+                    rows.append((d, h))
+    lines = ["## Our own postflop bets and raises (judged by the real cards)", "",
+             "| kind | per 100 hands | share of our bets | believed eq | real eq | hand won without showdown "
+             "| mean hand result (chips) | heads-up: won without showdown |",
+             "|---|---:|---:|---:|---:|---:|---:|---:|"]
+    for label, lo, hi in BLUFF_BUCKETS:
+        g = [(d, h) for d, h in rows if lo <= d["real_eq"] < hi]
+        if not g:
+            continue
+        est = [d["est_eq"] for d, _ in g if d["est_eq"] is not None]
+        won = [h for _, h in g if h["delta"] > 0 and not h["showdown"]]
+        hu = [(d, h) for d, h in g if d["n_opp"] == 1]
+        hu_won = [h for _, h in hu if h["delta"] > 0 and not h["showdown"]]
+        lines.append(f"| {label} | {100 * len(g) / max(n_hands, 1):.1f} | {100 * len(g) / max(len(rows), 1):.0f}% | "
+                     f"{sum(est) / max(len(est), 1):.2f} | {sum(d['real_eq'] for d, _ in g) / len(g):.2f} | "
+                     f"{100 * len(won) / len(g):.0f}% | {sum(h['delta'] for _, h in g) / len(g):+.0f} | "
+                     f"{100 * len(hu_won) / max(len(hu), 1):.0f}% of {len(hu)} |")
+    # who folds to our bluffs (heads-up bluffs, by the opponent's type)
+    by_opp = defaultdict(list)
+    for d, h in rows:
+        if d["real_eq"] < 0.33 and d["n_opp"] == 1:
+            by_opp[d["opps"][0]].append(h)
+    if by_opp:
+        lines += ["", "| heads-up bluff against | bluffs | he folded (we won without showdown) | mean hand result |",
+                  "|---|---:|---:|---:|"]
+        for k, hs in sorted(by_opp.items(), key=lambda kv: -len(kv[1])):
+            won = [h for h in hs if h["delta"] > 0 and not h["showdown"]]
+            lines.append(f"| {k} | {len(hs)} | {100 * len(won) / len(hs):.0f}% | {sum(h['delta'] for h in hs) / len(hs):+.0f} |")
+    return lines + [""]
+
+
 def report(results, label=""):
     lines = [f"# Leak report {label}", ""]
     n = len(results)
@@ -255,6 +302,7 @@ def report(results, label=""):
                                  f"{sum(d['real_eq'] for d in folds) / max(len(folds), 1):.2f} | "
                                  f"{sum(d['price'] for d in g) / len(g):.2f} | {100 * len(bad) / max(len(folds), 1):.0f}% |")
             lines.append("")
+    lines += own_bets(results, len(hands))
     # unopened: how often we bet, and believed vs real equity when we check/bet
     rows = [d for d in decisions if d["to_call"] == 0]
     for street in ("PREFLOP", "FLOP", "TURN", "RIVER"):

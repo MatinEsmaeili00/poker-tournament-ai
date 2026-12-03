@@ -50,6 +50,9 @@ class Params:
     preflop_allin_max_bb: float | None = None   # shove preflop only if effective stack <= this many bb
     allin_spr_max: float | None = None          # postflop all-in only if stack <= this * pot
     preflop_fractions: tuple | None = None      # raise sizes preflop (default: raise_fractions)
+    # E17 bluff experiment: scales every opponent's learned P(continue) when we consider a raise.
+    # < 1 = assume they fold more (more bluffs), > 1 = assume they call more (fewer bluffs).
+    continue_scale: float = 1.0
 
     def __post_init__(self):
         if self.realization is None:
@@ -157,7 +160,7 @@ def evaluate(table, me, opps, my_scores, opp_scores, opp_combos, in_position, ca
                         situation = "pf_reraised" if preflop else "post_reraised"
                     else:
                         situation = "pf_raised" if preflop else "post"
-                    th[i] = 1.0 - o.model.continue_probability(situation, price)
+                    th[i] = 1.0 - min(o.model.continue_probability(situation, price) * params.continue_scale, 1.0)
                     adds[i] = call_amount
                     caps[i] = o.bet + call_amount
                     if o.stack > target - o.bet:

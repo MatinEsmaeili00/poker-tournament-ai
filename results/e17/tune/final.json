@@ -1,0 +1,46 @@
+{
+ "values": {
+  "post_a": -0.29281953913396497,
+  "post_b": 4.278368474916795,
+  "pf_a": 0.10160921651044186,
+  "pf_b": 0.0,
+  "call": 0.12820075416633106,
+  "mu_floor_hu": 17.35809416947491,
+  "raise_margin": 0.026046935250250137
+ },
+ "overrides": {
+  "noise_map": {
+   "post_raise": [
+    -0.2928,
+    4.2784
+   ],
+   "pf_raise": [
+    0.1016,
+    0.0
+   ],
+   "call": 0.1282
+  },
+  "mu_floor_hu": 17.3581,
+  "params": {
+   "raise_margin": 0.026
+  }
+ },
+ "types": [
+  "v1",
+  "v2",
+  "rangeev",
+  "calling_station",
+  "fold_bot",
+  "maniac",
+  "mirror",
+  "mirror_loose",
+  "mirror_tight",
+  "nit",
+  "random_bot",
+  "stab_bot",
+  "gen_eq",
+  "gen_chart",
+  "gen_shove",
+  "gavin"
+ ]
+}
