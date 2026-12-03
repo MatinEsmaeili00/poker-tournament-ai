@@ -53,3 +53,6 @@ results/e15/vs_each2/*.matches.json
 results/e17/*.matches.json
 results/e17/validation/*.matches.json
 results/e17/tune/*.tmp
+results/e17/ablation/*.matches.json
+results/e17/bluff/*.matches.json
+results/e17/e17c/*.matches.json

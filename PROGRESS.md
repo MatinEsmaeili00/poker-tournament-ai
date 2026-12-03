@@ -90,8 +90,11 @@ losing, figure out why; every time it plays a game it needs to record that game 
 - [x] Bluff read: noise of a bet = function of how often that player bets (`noise_map`), optional
   showdown correction (`learn_noise`); risk floor only while 2+ opponents remain (`mu_floor_hu`)
 - [x] Record every game: game book `logs/games-ID.jsonl` + automatic review `logs/reviews/` (`train/postmortem.py`)
-- [ ] CMA-ES training of the bluff read, heads-up floor and our own bluffing (`train/tune_noise.py`)
-- [ ] Pre-registered validation on new seeds (class table, held-out families, heads-up) → adopt or reject
+- [x] CMA-ES training of the bluff read, heads-up floor and our own bluffing (`train/tune_noise.py`)
+- [x] Pre-registered validation on new seeds (class table, held-out families, heads-up) → **rejected**
+  (class table +4.2 pp, but held-out families −5.0 pp)
+- [ ] Ablation: which change costs the held-out field; candidate E17c; validation on fresh seeds
+- [ ] Bluff experiment: does Apex win more if it bluffs more or less (`results/e17/run_bluff.sh`)
 
 ## Experiments and results
 
@@ -641,6 +644,46 @@ and the bot's read of every opponent: style, bet frequency, bluff read) and an a
 how often we folded to each opponent's bets, the bluffs each opponent showed, the biggest losing hands.
 The opponent models, including the showdown evidence of the bluff read, are saved after every hand and
 reloaded after a restart, so every game, won or lost, feeds the next one.
+
+**Tuning (CMA-ES, `train/tune_noise.py`, `results/e17/tune/`).** 7 numbers (the two bluff-read lines,
+the call noise, the heads-up floor, our raise margin), 10 generations × 8 candidates, 480 matches per
+candidate per generation (half six-seat pools of the 15 training types + the challenger, a quarter the
+class table, a quarter heads-up), score = win share. The generation scores are noisy (the incumbent
+scored 0.46–0.53 on different lineups), so the final search mean is used, not the best candidate:
+
+| | hand-set start | tuned |
+|---|---|---|
+| postflop bluff read noise = a + b·f | −0.10 + 3.3·f | **−0.29 + 4.28·f** (f = 0.10 → 0.13, 0.20 → 0.56, 0.30 → 0.95) |
+| preflop bluff read | 0 + 1.6·f | **0.10 constant** (the tuner switched the preflop read off) |
+| call noise | 0.15 | 0.13 |
+| heads-up risk floor μ | 15 | 17.4 (six seats keep 26.5) |
+| raise margin (share of the pot a bet must gain over check/call) | 0.049 | 0.026 (bets a little more) |
+
+**Validation (pre-registered in `results/e17/run_validate.sh`, new seeds 9701/9702): REJECTED.**
+1,200 paired matches per field (600 heads-up); difference vs the live bot (E15b), ± = 95% CI:
+
+| field | live bot | E17 | paired diff (pp) |
+|---|---:|---:|---:|
+| **class table** (challenger, V2, v1, nit, maniac) | 24.4% | 28.6% | **+4.2 ± 2.8** |
+| class table, 5 games in a row (memory kept) | 23.3% | 29.8% | **+6.5 ± 3.0** |
+| heads-up vs challenger | 27.8% | 44.3% | **+16.5 ± 4.6** |
+| heads-up vs V2 | 15.7% | 43.7% | **+28.0 ± 4.1** |
+| heads-up vs maniac | 30.8% | 47.8% | **+17.0 ± 4.6** |
+| heads-up vs v1 | 86.2% | 84.8% | −1.3 ± 3.1 |
+| heads-up vs nit | 99.5% | 97.8% | **−1.7 ± 1.0** |
+| training pool + challenger | 44.1% | 47.2% | +3.2 ± 2.8 |
+| legacy bots | 49.3% | 50.6% | +1.3 ± 2.8 |
+| mixed pool | 50.3% | 48.8% | −1.6 ± 2.9 |
+| **held-out families** (gen_lag, gen_passive, gen_eq1, gen_tilt) | 56.0% | 51.0% | **−5.0 ± 2.9** |
+
+The rule asked for a gain on the class table (met) and no field with its whole CI below 0 (failed:
+held-out families and heads-up nit). With the showdown correction (`apex_e17_sd`) the picture is the same
+(live +4.8 ± 2.9, held-out −4.4 ± 2.8); it is not better than E17 anywhere. In the held-out field
+the gain goes to gen_eq1 and gen_tilt (8.7 → 10.6% and 8.4 → 10.2% wins), bettors whose bets are fairly
+honest at a middling frequency (implied noise 0.46–0.59 at f ≈ 0.2–0.26, where the tuned map says
+0.57–0.82); E17 also busts more often there (44% → 49%). Likely reason (a hypothesis until the ablation):
+it reads their value bets as bluffs and pays them off. The live bot stays in place. Next: an ablation
+(`results/e17/run_ablation.sh`, new seed 9721) to find which of the three changes costs the held-out field.
 
 ## Failures and lessons
 
